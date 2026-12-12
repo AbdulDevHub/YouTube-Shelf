@@ -1,10 +1,10 @@
 # ✅ YouTube Watch Marker: Track Watched Videos and Resume Timestamps
 
-<img src="assets/og-image.png" alt="YouTube Watch Marker: mark videos as watched or save where you stopped" width="100%">
+<img src=".github/readme-header.webp" alt="YouTube Watch Marker: mark videos as watched or save where you stopped" width="100%">
 
-[![Download](https://img.shields.io/badge/download-extension-4285F4?logo=googlechrome&logoColor=white&style=for-the-badge)](https://github.com/AbdulDevHub/Youtube-Watch-Marker/releases/latest)
-[![Latest Release](https://img.shields.io/github/v/release/AbdulDevHub/Youtube-Watch-Marker?style=for-the-badge)](https://github.com/AbdulDevHub/Youtube-Watch-Marker/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/download-extension.svg?variant=secondary&amp;split=true&amp;mode=dark&amp;logo=googlechrome"><img src="https://shieldcn.dev/badge/download-extension.svg?variant=secondary&amp;split=true&amp;mode=light&amp;logo=googlechrome" alt="Download"></picture>](https://github.com/AbdulDevHub/Youtube-Watch-Marker/releases/latest)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/AbdulDevHub/Youtube-Watch-Marker/release.svg?variant=secondary&amp;split=true&amp;mode=dark&amp;logo=ri:LuTag"><img src="https://shieldcn.dev/github/AbdulDevHub/Youtube-Watch-Marker/release.svg?variant=secondary&amp;split=true&amp;mode=light&amp;logo=ri:LuTag" alt="Latest Release"></picture>](https://github.com/AbdulDevHub/Youtube-Watch-Marker/releases/latest)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/license-MIT.svg?variant=secondary&amp;split=true&amp;mode=dark&amp;logo=ri:LuScale"><img src="https://shieldcn.dev/badge/license-MIT.svg?variant=secondary&amp;split=true&amp;mode=light&amp;logo=ri:LuScale" alt="License: MIT"></picture>](LICENSE)
 
 ---
 

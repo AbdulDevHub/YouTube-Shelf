@@ -1,19 +1,25 @@
-// Code shared by the popup and the content script. Exposes one global: YTWM.
+// Code shared by the settings page and the content script. Exposes one global: YTWM.
 // Marks live in chrome.storage.local under "v:<videoId>" as
 //   { s: "w", at }          watched
 //   { s: "t", t, at }       saved timestamp (whole seconds)
+// Channel groups and the subscriptions they are picked from live under
+//   "groups"                [{ name, handles: ["@handle"] }] in display order
+//   "channels"              [{ handle, name, avatar }] saved by visits to /feed/channels
 ;(() => {
   "use strict"
 
   // ----------------------------- GLOBAL VARIABLES -----------------------------
   const PREFIX = "v:"
+  const GROUPS_KEY = "groups"
+  const CHANNELS_KEY = "channels"
+  const GROUP_NAME_MAX = 40
 
-  // Toggles in the popup, stored as "setting:<name>" -> boolean (not part of export/import)
+  // Toggles on the settings page, stored as "setting:<name>" -> boolean (not part of export/import)
   const SETTINGS = {
     startPaused: { key: "setting:startPaused", fallback: true }, // opened videos don't autoplay
   }
 
-  // Rendered by both the popup and the player menu
+  // Rendered by the player menu
   const ACTIONS = [
     { id: "w", label: "Mark As Watched", icon: "check" },
     { id: "t", label: "Save Timestamp", icon: "clock" },
@@ -25,11 +31,14 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
     trash:
       '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>',
-    unmarked: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
     export: '<path d="M12 15V4m0 0L8 8m4-4l4 4"/><path d="M5 20h14"/>',
     import: '<path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M5 20h14"/>',
-    menu: '<path d="M6 6h12M6 12h12M6 18h12"/>',
-    chevron: '<path d="M6 9h12l-6 7-6-7"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    settings:
+      '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
   }
 
   // ----------------------------- UTILITIES -----------------------------
@@ -54,7 +63,7 @@
 
   // ----------------------------- LABELS -----------------------------
   const labels = {
-    // `withIcon` adds the leading ✓ / ⏱ (used by the player menu; the popup omits it)
+    // `withIcon` adds the leading ✓ / ⏱ (used by the player menu)
     label(mark, withIcon = false) {
       const text = mark.s === "w" ? "Marked Watched" : `Watched Till ${utils.formatTime(mark.t)}`
       const symbol = mark.s === "w" ? "✓" : "⏱"
@@ -69,11 +78,6 @@
 
   // ----------------------------- STORAGE -----------------------------
   const storage = {
-    async loadMark(id) {
-      const key = utils.keyOf(id)
-      return (await chrome.storage.local.get(key))[key] || null
-    },
-
     async loadAll() {
       const all = await chrome.storage.local.get(null)
       const marks = new Map()
@@ -128,9 +132,70 @@
     },
   }
 
+  // ----------------------------- CHANNEL GROUPS -----------------------------
+  const groups = {
+    cleanName: (name) => String(name ?? "").replace(/\s+/g, " ").trim().slice(0, GROUP_NAME_MAX),
+
+    sameName: (a, b) => a.toLowerCase() === b.toLowerCase(),
+
+    // Valid groups only: named, names unique, and each channel in one group (the first one wins)
+    normalize(raw) {
+      const seen = new Set()
+      const result = []
+      for (const item of Array.isArray(raw) ? raw : []) {
+        const name = groups.cleanName(item?.name)
+        if (!name) continue
+        let group = result.find((other) => groups.sameName(other.name, name))
+        if (!group) result.push((group = { name, handles: [] }))
+        for (const handle of Array.isArray(item.handles) ? item.handles : []) {
+          if (typeof handle !== "string" || !/^@[^/?#\s]+$/.test(handle) || seen.has(handle)) continue
+          seen.add(handle)
+          group.handles.push(handle)
+        }
+      }
+      return result
+    },
+
+    // Move channels into the named group, or out of every group when name is null
+    assign(list, handles, name) {
+      const moving = new Set(handles)
+      return list.map((group) => {
+        const kept = group.handles.filter((handle) => !moving.has(handle))
+        return { name: group.name, handles: group.name === name ? [...kept, ...moving] : kept }
+      })
+    },
+
+    // Add imported groups to the current ones: same-named groups are combined, and a channel that
+    // is in both moves to its imported group. Nothing else is removed.
+    merge(current, incoming) {
+      let merged = groups.normalize(current)
+      for (const { name, handles } of groups.normalize(incoming)) {
+        let target = merged.find((group) => groups.sameName(group.name, name))
+        if (!target) merged.push((target = { name, handles: [] }))
+        merged = groups.assign(merged, handles, target.name)
+      }
+      return merged
+    },
+
+    async load() {
+      return groups.normalize((await chrome.storage.local.get(GROUPS_KEY))[GROUPS_KEY])
+    },
+
+    save(list) {
+      return chrome.storage.local.set({ [GROUPS_KEY]: groups.normalize(list) })
+    },
+
+    async loadChannels() {
+      const list = (await chrome.storage.local.get(CHANNELS_KEY))[CHANNELS_KEY]
+      return Array.isArray(list) ? list : []
+    },
+
+    saveChannels(list) {
+      return chrome.storage.local.set({ [CHANNELS_KEY]: list })
+    },
+  }
+
   // ----------------------------- PLAYER -----------------------------
-  // Must stay self-contained (and a plain function): the popup injects it into the page with
-  // chrome.scripting.executeScript, which serialises the function.
   function readPlayerTime() {
     const player = document.querySelector(".html5-video-player")
     if (player && player.classList.contains("ad-showing")) return { ad: true }
@@ -169,6 +234,8 @@
   // ----------------------------- EXPORTS -----------------------------
   globalThis.YTWM = {
     PREFIX,
+    GROUPS_KEY,
+    CHANNELS_KEY,
     SETTINGS,
     ACTIONS,
     keyOf: utils.keyOf,
@@ -176,14 +243,12 @@
     icon: utils.icon,
     label: labels.label,
     describe: labels.describe,
-    loadMark: storage.loadMark,
     loadAll: storage.loadAll,
-    saveMark: storage.saveMark,
-    removeMark: storage.removeMark,
     loadSetting: storage.loadSetting,
     saveSetting: storage.saveSetting,
     savedTimestamps: storage.savedTimestamps,
     loadTitle: storage.loadTitle,
+    groups,
     readPlayerTime,
     applyAction: actions.applyAction,
   }

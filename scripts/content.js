@@ -1,17 +1,19 @@
 // Adds "✓ Watched" / "⏱ m:ss" badges to the views/date row of video cards on a
-// channel's /videos tab, and an in-player menu on watch pages for marking videos.
+// channel's /videos tab, an in-player menu on watch pages for marking videos, and group filters
+// on the channels page.
 // Depends on scripts/shared.js (global YTWM).
 ;(() => {
   "use strict"
 
   // ----------------------------- GLOBAL VARIABLES -----------------------------
   const { PREFIX, label, describe, ACTIONS, icon, fmt, loadAll, readPlayerTime, applyAction } = YTWM
-  const { savedTimestamps, loadTitle, SETTINGS, loadSetting } = YTWM
+  const { savedTimestamps, loadTitle, SETTINGS, loadSetting, GROUPS_KEY, groups: groupStore } = YTWM
 
   const preferences = {
     scanDelayMs: 100, // debounce between DOM changes and a re-scan
     flashMs: 1800, // how long a confirmation stays in the menu status line
     channelCacheMs: 24 * 60 * 60 * 1000, // how long a channel's latest video id is reused
+    channelSettleMs: 1500, // how long the subscription list must stay unchanged before it's saved
     channelConcurrency: 3, // simultaneous /videos page fetches on the channels feed
     resumeWindowMs: 2 * 60 * 1000, // how long a clicked card's resume waits (covers pre-roll ads)
     resumeMaxSeeks: 3, // seek attempts before giving up, in case YouTube resets the time
@@ -26,7 +28,7 @@
     titles: new Map(), // videoId -> title, for the history panel
     resume: null, // { id, t, until, seeks } after clicking a timestamped card on /videos
     endWatch: { player: null, observer: null }, // watches #movie_player for .ended-mode
-    startPaused: SETTINGS.startPaused.fallback, // popup toggle: opened videos don't autoplay
+    startPaused: SETTINGS.startPaused.fallback, // settings toggle: opened videos don't autoplay
     holdPause: null, // id of the just-opened video to pause once it starts playing
     channels: {
       latest: new Map(), // "@handle" -> id of the channel's newest video
@@ -34,12 +36,17 @@
       queue: [],
       active: 0,
     },
+    groups: [], // [{ name, handles }] from the settings page
+    filter: { kind: "all", name: null }, // chip in use; kind: "all" | "group" | "none" (ungrouped)
+    channelSave: { signature: null, timer: null }, // pending save of the list for the settings page
   }
 
   // No cached `elements`: YouTube rebuilds its DOM on navigation, so lookups stay on demand
   const BUTTON_ID = "ytwm-player-btn"
   const STYLE_ID = "ytwm-style"
   const PANEL_ID = "ytwm-history-panel"
+  const BAR_ID = "ytwm-channel-bar"
+  const CHANNELS_PAGE = 'ytd-browse[page-subtype="subscriptions-channels"]'
   const LATEST_PREFIX = "latest:" // storage key: latest:<@handle> -> { id, at }
 
   const SELECTORS = {
@@ -48,7 +55,8 @@
     text: ".ytContentMetadataViewModelMetadataText, span.inline-metadata-item",
     delimiter: ".ytContentMetadataViewModelDelimiter",
     badge: "[data-ytwm], [data-ytwm-sep], [data-ytwm-chan]",
-    channelRow: "ytd-channel-renderer",
+    channelRow: `${CHANNELS_PAGE} ytd-channel-renderer`, // not the channels in search results
+    channelsMain: `${CHANNELS_PAGE} ytd-section-list-renderer`,
     historyMain: 'ytd-browse[page-subtype="history"] #primary',
   }
 
@@ -122,6 +130,59 @@
     }
     .ytwm-chan-new { background: #8b5cf6; color: #fff; }
     .ytwm-chan-seen { color: var(--yt-spec-text-secondary, #aaa); padding-left: 0; }
+
+    /* /feed/channels: compact rows, with the new-video pill beside the Subscribed button */
+    ${CHANNELS_PAGE} ytd-channel-renderer { margin-bottom: 8px !important; }
+    ${CHANNELS_PAGE} ytd-channel-renderer[data-ytwm-hidden] { display: none !important; }
+    ${CHANNELS_PAGE} ytd-channel-renderer #avatar-section { min-width: 0 !important; }
+    ${CHANNELS_PAGE} ytd-channel-renderer :is(#avatar-section, #avatar-section > a, #avatar, yt-img-shadow, #avatar img) {
+      width: 48px !important; height: 48px !important;
+    }
+    ${CHANNELS_PAGE} ytd-channel-renderer #description { display: none; }
+    ${CHANNELS_PAGE} ytd-channel-renderer #info { padding: 0 108px 0 0; }
+    ${CHANNELS_PAGE} ytd-channel-renderer #channel-title { margin: 0; }
+    ${CHANNELS_PAGE} ytd-channel-renderer #metadata { margin: 0; }
+    ${CHANNELS_PAGE} ytd-channel-renderer :is(#buttons, #subscribe-button) { padding: 0 !important; }
+    ${CHANNELS_PAGE} .ytwm-chan { top: 50%; right: 174px; transform: translateY(-50%); white-space: nowrap; }
+
+    /* /feed/channels: group chips and search above the list */
+    #${BAR_ID} {
+      --ytwm-fg: #0f0f0f; --ytwm-muted: #606060; --ytwm-bg: #fff; --ytwm-chip: rgba(0, 0, 0, 0.05);
+      --ytwm-chip-hover: rgba(0, 0, 0, 0.1); --ytwm-field: #8a8a8a; --ytwm-focus: #065fd4;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0 0;
+      color: var(--ytwm-fg); font: 500 14px/20px Roboto, Arial, sans-serif;
+    }
+    html[dark] #${BAR_ID} {
+      --ytwm-fg: #f1f1f1; --ytwm-muted: #aaa; --ytwm-bg: #0f0f0f; --ytwm-chip: rgba(255, 255, 255, 0.1);
+      --ytwm-chip-hover: rgba(255, 255, 255, 0.2); --ytwm-field: #757575; --ytwm-focus: #3ea6ff;
+    }
+    #${BAR_ID} [hidden] { display: none !important; }
+    #${BAR_ID} .ytwm-search { position: relative; flex: 1 1 200px; }
+    #${BAR_ID} .ytwm-search svg {
+      position: absolute; top: 10px; left: 12px; width: 20px; height: 20px;
+      color: var(--ytwm-muted); pointer-events: none;
+    }
+    #${BAR_ID} input {
+      box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 12px 0 40px;
+      border: 1px solid var(--ytwm-field); border-radius: 20px; background: transparent;
+      color: inherit; font: 400 14px/20px Roboto, Arial, sans-serif;
+    }
+    #${BAR_ID} input::placeholder { color: var(--ytwm-muted); opacity: 1; }
+    #${BAR_ID} .ytwm-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; }
+    #${BAR_ID} button {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 12px;
+      border: 0; border-radius: 8px; background: var(--ytwm-chip); color: inherit; font: inherit; cursor: pointer;
+    }
+    #${BAR_ID} button:hover { background: var(--ytwm-chip-hover); }
+    #${BAR_ID} button[aria-pressed="true"] { background: var(--ytwm-fg); color: var(--ytwm-bg); }
+    #${BAR_ID} :is(button, input):focus-visible { outline: 2px solid var(--ytwm-focus); outline-offset: 2px; }
+    #${BAR_ID} .ytwm-new {
+      min-width: 8px; padding: 0 6px; border-radius: 10px; background: #7c3aed; color: #fff;
+      font-size: 12px; text-align: center; font-variant-numeric: tabular-nums;
+    }
+    #${BAR_ID} .ytwm-edit { min-height: 40px; border-radius: 20px; padding: 0 16px 0 12px; }
+    #${BAR_ID} .ytwm-edit svg { width: 20px; height: 20px; }
+    #${BAR_ID} .ytwm-empty { flex: 1 0 100%; margin: 12px 0; color: var(--ytwm-muted); font-weight: 400; }
 
     /* Main column of /feed/history: a grid of cards styled like YouTube's own video grid */
     #${PANEL_ID} {
@@ -214,7 +275,7 @@
       root.querySelectorAll(SELECTORS.badge).forEach((node) => node.remove())
     },
 
-    // Point the card's watch links at the saved timestamp (&t=Ns), like the popup list does, so
+    // Point the card's watch links at the saved timestamp (&t=Ns), like the saved lists do, so
     // clicking (or middle-clicking) a card resumes there. Links are restored when the mark goes.
     resumeLinks(card, mark) {
       const seconds = mark?.s === "t" ? Math.floor(mark.t) : null
@@ -368,9 +429,174 @@
     },
   }
 
+  // ----------------------------- CHANNEL GROUPS -----------------------------
+  // On /feed/channels, a bar above the list filters it by group (made on the settings page) or by
+  // search. Rows are only hidden, never moved, so YouTube's own list stays intact.
+  const channelGroups = {
+    groupOf: (handle) => state.groups.find((group) => group.handles.includes(handle)) || null,
+
+    isNew(handle) {
+      const id = state.channels.latest.get(handle)
+      return !!id && !state.marks.has(id)
+    },
+
+    matches(handle, { kind, name }) {
+      if (kind === "all") return true
+      const group = handle ? channelGroups.groupOf(handle) : null
+      return kind === "none" ? !group : group?.name === name
+    },
+
+    // Touch the DOM only on a real change, or the scanner's observer would re-run forever
+    setText(el, text) {
+      if (el.textContent !== text) el.textContent = text
+    },
+
+    remove() {
+      document.getElementById(BAR_ID)?.remove()
+      state.filter = { kind: "all", name: null }
+      clearTimeout(state.channelSave.timer)
+      state.channelSave.signature = null
+    },
+
+    createBar() {
+      const bar = document.createElement("section")
+      bar.id = BAR_ID
+      bar.setAttribute("aria-label", "Filter channels")
+      bar.innerHTML = `
+        <div class="ytwm-search">${icon("search")}
+          <input type="search" placeholder="Search your channels" aria-label="Search your channels" autocomplete="off">
+        </div>
+        <button type="button" class="ytwm-edit">${icon("settings")}<span>Edit Groups</span></button>
+        <div class="ytwm-chips" role="group" aria-label="Channel groups"></div>
+        <p class="ytwm-empty" role="status" hidden></p>`
+      const input = bar.querySelector("input")
+      input.addEventListener("input", channelGroups.render)
+      input.addEventListener("keydown", (e) => e.stopPropagation()) // not a YouTube shortcut
+      bar.querySelector(".ytwm-edit").addEventListener("click", () => {
+        chrome.runtime.sendMessage({ type: "openSettings" })
+      })
+      return bar
+    },
+
+    createChip(filter, text) {
+      const chip = document.createElement("button")
+      chip.type = "button"
+      const name = document.createElement("span")
+      name.textContent = text
+      const count = document.createElement("span")
+      count.className = "ytwm-new"
+      count.hidden = true
+      chip.append(name, count)
+      chip.addEventListener("click", () => {
+        state.filter = filter
+        document.querySelector(`#${BAR_ID} input`).value = "" // a search covers every group
+        channelGroups.render()
+      })
+      return chip
+    },
+
+    render() {
+      const main = document.querySelector(SELECTORS.channelsMain)
+      const rows = [...document.querySelectorAll(SELECTORS.channelRow)]
+      if (!main || !rows.length) return
+      let bar = document.getElementById(BAR_ID)
+      if (bar?.parentElement !== main) {
+        bar?.remove()
+        bar = channelGroups.createBar()
+        main.prepend(bar)
+      }
+
+      const { groups } = state
+      if (state.filter.kind === "group" && !groups.some((g) => g.name === state.filter.name)) {
+        state.filter = { kind: "all", name: null } // renamed or deleted on the settings page
+      }
+      const filters = [{ kind: "all", name: null }]
+      if (groups.length) {
+        filters.push(...groups.map(({ name }) => ({ kind: "group", name })), { kind: "none", name: null })
+      }
+
+      const chips = bar.querySelector(".ytwm-chips")
+      const signature = JSON.stringify(filters)
+      if (chips.dataset.sig !== signature) {
+        chips.dataset.sig = signature
+        const titles = { all: "All", none: "Ungrouped" }
+        chips.replaceChildren(
+          ...filters.map((f) => channelGroups.createChip(f, titles[f.kind] ?? f.name))
+        )
+      }
+      chips.hidden = !groups.length
+
+      const query = bar.querySelector("input").value.trim().toLowerCase()
+      const active = query ? filters[0] : state.filter
+      const channels = rows.map((row) => ({ row, handle: channelCheck.handleOf(row) }))
+
+      filters.forEach((filter, index) => {
+        const chip = chips.children[index]
+        const pressed = String(filter.kind === active.kind && filter.name === active.name)
+        chip.setAttribute("aria-pressed", pressed)
+        const fresh = channels.filter(
+          ({ handle }) => channelGroups.matches(handle, filter) && channelGroups.isNew(handle)
+        ).length
+        const count = chip.querySelector(".ytwm-new")
+        channelGroups.setText(count, String(fresh))
+        count.hidden = !fresh
+        count.title = `${fresh} with a new video`
+      })
+
+      let shown = 0
+      for (const { row, handle } of channels) {
+        const text = `${channelGroups.nameOf(row)} ${handle ?? ""}`.toLowerCase()
+        const visible = query ? text.includes(query) : channelGroups.matches(handle, active)
+        row.toggleAttribute("data-ytwm-hidden", !visible)
+        if (visible) shown++
+      }
+      const empty = bar.querySelector(".ytwm-empty")
+      empty.hidden = shown > 0
+      let reason = "This group has no channels yet. Use Edit Groups to add some."
+      if (query) reason = `No channels match "${query}".`
+      else if (active.kind === "none") reason = "Every channel is in a group."
+      channelGroups.setText(empty, shown ? "" : reason)
+    },
+
+    nameOf: (row) => row.querySelector("ytd-channel-name #text")?.textContent.trim() || "",
+
+    // Save the subscriptions for the settings page, which can't see YouTube. Waits for the list to
+    // settle, and only adds channels while YouTube has more to load, so a half-drawn list never
+    // drops any.
+    queueSave() {
+      const found = new Map()
+      for (const row of document.querySelectorAll(SELECTORS.channelRow)) {
+        const handle = channelCheck.handleOf(row)
+        const src = row.querySelector("#avatar img")?.src || ""
+        const avatar = src.startsWith("https://") ? src : "" // loaded lazily, so often empty
+        if (handle) found.set(handle, { handle, name: channelGroups.nameOf(row) || handle, avatar })
+      }
+      const partial = !!document.querySelector(`${CHANNELS_PAGE} ytd-continuation-item-renderer`)
+      const signature = JSON.stringify([partial, ...found.values()])
+      if (!found.size || signature === state.channelSave.signature) return
+      clearTimeout(state.channelSave.timer)
+      state.channelSave.signature = signature
+      state.channelSave.timer = setTimeout(
+        () => channelGroups.saveList(found, partial),
+        preferences.channelSettleMs
+      )
+    },
+
+    async saveList(found, partial) {
+      const before = await groupStore.loadChannels()
+      for (const old of before) {
+        const now = found.get(old.handle)
+        if (now) now.avatar ||= old.avatar
+        else if (partial) found.set(old.handle, old)
+      }
+      const list = [...found.values()]
+      if (JSON.stringify(list) !== JSON.stringify(before)) await groupStore.saveChannels(list)
+    },
+  }
+
   // ----------------------------- HISTORY PANEL -----------------------------
   // On /feed/history, shows saved timestamps as a grid atop the main column (same list as the
-  // popup), so they can be reached without pinning the extension.
+  // settings page).
   const historyPanel = {
     remove() {
       document.getElementById(PANEL_ID)?.remove()
@@ -599,8 +825,14 @@
       autoMark.watchPlayer()
 
       const onChannelsFeed = utils.isChannelsFeed()
-      if (onChannelsFeed) channelCheck.scan()
-      else if (state.channels.requested.size) channelCheck.reset()
+      if (onChannelsFeed) {
+        channelCheck.scan()
+        channelGroups.render()
+        channelGroups.queueSave()
+      } else if (state.channels.requested.size) {
+        channelCheck.reset()
+        channelGroups.remove()
+      }
 
       if (utils.isHistoryFeed()) historyPanel.render()
       else historyPanel.remove()
@@ -664,7 +896,7 @@
   }
 
   // ----------------------------- START PAUSED -----------------------------
-  // With the popup toggle on, a video that's opened is paused as soon as it starts, so it waits
+  // With the settings toggle on, a video that's opened is paused as soon as it starts, so it waits
   // until you're back. Pre-roll ads are left to play. Any click or key press cancels the hold, so
   // pressing play yourself (e.g. when the browser blocked autoplay) is never undone.
   const startPaused = {
@@ -758,11 +990,12 @@
       if (e.key === "Escape") playerMenu.close()
     },
 
-    // Live updates when a mark changes (popup, import, player menu, or another tab)
+    // Live updates when a mark changes (import, player menu, or another tab)
     handleStorageChange: (changes, area) => {
       if (area !== "local") return
       const toggle = changes[SETTINGS.startPaused.key]
       if (toggle) state.startPaused = toggle.newValue ?? SETTINGS.startPaused.fallback
+      if (changes[GROUPS_KEY]) state.groups = groupStore.normalize(changes[GROUPS_KEY].newValue)
       for (const [key, { newValue }] of Object.entries(changes)) {
         if (!key.startsWith(PREFIX)) continue
         savedMarks.update(key.slice(PREFIX.length), newValue)
@@ -834,6 +1067,10 @@
   function initialize() {
     initializeEventListeners()
     initializeMarks()
+    groupStore.load().then((list) => {
+      state.groups = list
+      scanner.schedule()
+    })
     loadSetting("startPaused").then((on) => {
       state.startPaused = on
       startPaused.arm() // a watch page opened directly (new tab, reload) gets held too

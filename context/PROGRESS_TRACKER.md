@@ -7,21 +7,23 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## Current state
 
-- Mark watched / save timestamp / clear, from the popup and from an in-player menu (button in the player's top-right).
+- Mark watched / save timestamp / clear, from an in-player menu (button in the player's top-right).
 - Badges ("✓ Marked Watched", "⏱ Watched Till m:ss") on channel /videos tabs.
-- Popup has a collapsible saved-timestamps list with count and video titles; import/export as JSON.
+- Settings page (toolbar icon): channel groups, Start Videos Paused, saved timestamps, import/export as JSON. The popup is gone.
+- `/feed/channels` has group filter chips with new-video counts, a search box and compact rows.
 - When a video ends (or is skipped to the end), it is auto-marked watched (overwriting a saved timestamp), the player menu opens automatically and the player button stays visible and correctly placed.
 - `/feed/channels` shows "● New video" / "✓ Up to date" per channel, from each channel's latest video (cached 24h).
 - The player button turns light green while the current video is marked watched.
 - Clicking a timestamped video on a /videos tab resumes at the saved time (links get `&t=Ns`).
 - `/feed/history` shows a "Saved timestamps" card grid (thumbnail with time badge, title, resume time, hover remove button) in the main column; YouTube's empty-history message is hidden.
 - Repo SEO: keyworded README title/intro, GitHub description and topics, `assets/og-image.png` (1280x640).
-- Version 1.2.0.
+- Version 1.3.0.
 
 ## In progress
 
-- Owner to test "Start Videos Paused" (popup switch, on by default): opened videos pause once they start, ads still play.
-
+- Owner to reload the extension, open /feed/channels, import the groups file from Downloads, and check both pages.
+- `screenshots/Subscribtion Feed.png` predates the chips and compact rows; retake it once the owner has reloaded (it shows their subscriptions, so ask first).
+- Owner to test "Start Videos Paused" (now on the settings page, on by default): opened videos pause once they start, ads still play.
 - Owner to upload `assets/og-image.png` as the repo social preview (GitHub Settings > Social preview; no API for it) and to try the resume-on-click in a browser.
 - Owner to reload the extension and confirm the green player icon (not yet seen in a browser).
 
@@ -30,6 +32,8 @@ them into the "Earlier history" paragraph instead of deleting them.
 - Verify an ad ending doesn't auto-mark.
 
 ## Session log
+
+- 2026-12-20: Channel groups and settings page, replacing the popup (`scripting` permission dropped). Checked by driving the real extension in Playwright's Chromium with a stand-in channels page (import, chips, search, group editing, export, phone width), and by trying the bar and compact-row CSS on the owner's live channels page. Importing a groups-only file left all marks identical.
 
 - 2026-11-20 (later): Owner confirmed both fixes below work. Added the "Start Videos Paused" popup switch (`setting:startPaused`, default on) and `startPaused` in `content.js`; syntax-checked only, owner testing it.
 

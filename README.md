@@ -2,21 +2,21 @@
 
 ![YouTube Watch Marker: mark videos as watched or save where you stopped](assets/og-image.png)
 
-**YouTube Watch Marker** is a lightweight, privacy-friendly Chrome extension (Manifest V3) that shows which YouTube videos you've already watched. Mark a video as watched or save your timestamp from the player or toolbar popup, and see "Watched" / "Watched Till 12:34" badges on every channel's **Videos** tab. Clicking a timestamped video resumes right where you stopped. Everything stays in your browser.
+**YouTube Watch Marker** is a lightweight, privacy-friendly Chrome extension (Manifest V3) that shows which YouTube videos you've already watched. Mark a video as watched or save your timestamp from the player, and see "Watched" / "Watched Till 12:34" badges on every channel's **Videos** tab. Clicking a timestamped video resumes right where you stopped. Sort your subscriptions into groups to find channels faster. Everything stays in your browser.
 
-Keywords: YouTube watched videos, YouTube watch history tracker, resume YouTube video, save YouTube timestamp, mark as watched, Chrome extension.
+Keywords: YouTube watched videos, YouTube watch history tracker, resume YouTube video, save YouTube timestamp, mark as watched, YouTube subscription groups, Chrome extension.
 
 ## Project Overview
 
-YouTube doesn't tell you which of a channel's videos you've already seen, especially for long videos you stop halfway. This extension fills that gap. While watching, you click a small check icon in the player (or use the toolbar popup) to mark the video as watched or remember where you stopped. Back on the channel's Videos tab, each marked video shows a small "Watched" or "Watched Till 12:34" label, and clicking a timestamped one resumes from that time. When a video finishes, it is marked watched automatically and the menu pops up so you can undo that. On your subscriptions list (`/feed/channels`), each channel shows "New video" when its newest video has no mark, so you don't have to open every channel to check. Your saved timestamps also fill the main area of your watch history page (`/feed/history`), so you can pick up where you left off without opening the extension. Everything is stored locally in your browser, with nothing sent anywhere.
+YouTube doesn't tell you which of a channel's videos you've already seen, especially for long videos you stop halfway. This extension fills that gap. While watching, you click a small check icon in the player to mark the video as watched or remember where you stopped. Back on the channel's Videos tab, each marked video shows a small "Watched" or "Watched Till 12:34" label, and clicking a timestamped one resumes from that time. When a video finishes, it is marked watched automatically and the menu pops up so you can undo that. On your subscriptions list (`/feed/channels`), each channel shows "New video" when its newest video has no mark, so you don't have to open every channel to check. You can sort those channels into your own groups, then filter the page by group or search it. Groups, backups and other options live on a settings page that opens from the toolbar icon. Your saved timestamps also fill the main area of your watch history page (`/feed/history`), so you can pick up where you left off without opening the extension. Everything is stored locally in your browser, with nothing sent anywhere.
 
 ## Screenshots
 
 | Channel Videos tab | Subscriptions feed |
 | --- | --- |
 | ![Watched and timestamp badges on a channel's Videos tab](screenshots/Channel%20Videos.png) | ![New video and up-to-date pills on the subscriptions feed](screenshots/Subscribtion%20Feed.png) |
-| **In-player menu** | **Toolbar popup** |
-| ![The in-player menu open on a video](screenshots/Video%20Menu.png) | ![The toolbar popup](screenshots/Extension%20Popup.png) |
+| **In-player menu** | **Settings page** |
+| ![The in-player menu open on a video](screenshots/Video%20Menu.png) | ![The settings page with channel groups](screenshots/Settings%20Page.png) |
 
 **Saved timestamps on the watch history page**
 
@@ -26,16 +26,16 @@ YouTube doesn't tell you which of a channel's videos you've already seen, especi
 
 - **Mark as Watched:** Flag any YouTube video as watched with a single click.
 - **Save Timestamps:** Save your current playback position (e.g., `⏱ 12:34`) to resume or reference later.
-- **Resume on Click:** Clicking a timestamped video on a channel's Videos tab opens it at the saved time, the same as the popup's saved list.
+- **Resume on Click:** Clicking a timestamped video on a channel's Videos tab opens it at the saved time, the same as the saved list on the settings page.
 - **Channel /Videos Integration:** Displays `✓ Watched` or timestamp badges alongside video metadata on channel pages.
-- **Import / Export:** Backup or transfer your saved history as a JSON file across browsers or devices.
+- **Channel Groups:** Sort your subscriptions into groups on the settings page. `/feed/channels` then shows a filter button per group with its number of channels that have a new video, a search box, and compact rows.
+- **Import / Export:** Back up or transfer your saved history and channel groups as a JSON file. Importing only adds or updates what the file lists.
 - **In-Player Menu:** A check icon in the player's top-right opens a quick menu; it opens automatically when a video ends.
 - **Green Check:** The player's check icon turns light green when the video is marked watched, so you can tell without opening the menu.
-- **Start Videos Paused:** A popup switch (on by default) that stops opened videos from playing on their own, so a video waits for you after you open it and step away. Ads still play.
+- **Start Videos Paused:** A settings switch (on by default) that stops opened videos from playing on their own, so a video waits for you after you open it and step away. Ads still play.
 - **Auto-Mark on End:** A video that plays or is skipped to the end is marked watched (replacing a saved timestamp). The menu stays open so you can clear it.
 - **New-Video Badges:** On `/feed/channels`, each channel shows a purple `● New video` pill or a muted `✓ Up to date`, based on whether its latest video is marked. Results are cached for 24 hours.
 - **Saved Timestamps on History:** `/feed/history` shows your saved timestamps as a grid of video cards (thumbnail, title, resume time); click one to resume, or use the trash icon to remove it.
-- **Clean UI:** Contextual popup interface that dynamically updates based on whether you're viewing a video or browsing a channel.
 
 ## Installation
 
@@ -43,6 +43,8 @@ YouTube doesn't tell you which of a channel's videos you've already seen, especi
 2. Open Chrome and navigate to `chrome://extensions/`.
 3. Enable **Developer mode** using the toggle switch in the top right corner.
 4. Click **Load unpacked** and select the extension root directory.
+
+To set up groups, open your [YouTube channels page](https://www.youtube.com/feed/channels) once so the extension can list your subscriptions, then click the extension's toolbar icon.
 
 ## File Structure
 
@@ -55,16 +57,18 @@ YouTube Watch Marker/
 │   └── og-image.png
 ├── screenshots/
 │   ├── Channel Videos.png
-│   ├── Extension Popup.png
+│   ├── Settings Page.png
 │   ├── Subscribtion Feed.png
-│   └── Video Menu.png
-├── popup/
-│   ├── popup.html
-│   ├── popup.css
-│   └── popup.js
+│   ├── Video Menu.png
+│   └── Watch History.png
 ├── scripts/
+│   ├── background.js
 │   ├── content.js
 │   └── shared.js
+├── settings/
+│   ├── settings.html
+│   ├── settings.css
+│   └── settings.js
 ├── .gitignore
 ├── LICENSE
 ├── manifest.json
@@ -75,7 +79,7 @@ YouTube Watch Marker/
 
 - **Storage:** Marks are stored locally in Chrome's extension storage (`chrome.storage.local`) keyed by YouTube video IDs (`v:<videoId>`).
 - **Content Script:** Detects video metadata rows on YouTube channel `/videos` tabs and injects matching badges using DOM mutations.
-- **Popup Interface:** Reads the active tab state to offer contextual actions (Mark Watched, Save Timestamp, Clear, or Export/Import).
+- **Settings Page:** Manages channel groups, saved timestamps, playback and backups. It lists the subscriptions the content script saved on your last visit to `/feed/channels`.
 
 ## License
 

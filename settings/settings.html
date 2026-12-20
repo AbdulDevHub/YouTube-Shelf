@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube Watch Marker Settings</title>
+  <link rel="icon" href="../assets/icon48.png">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main>
+    <header class="page-head">
+      <img src="../assets/icon48.png" alt="" width="32" height="32">
+      <h1>Watch Marker Settings</h1>
+    </header>
+
+    <section aria-labelledby="groupsTitle">
+      <h2 id="groupsTitle">Channel Groups</h2>
+      <p class="hint">Groups become filter buttons on your
+        <a href="https://www.youtube.com/feed/channels">YouTube channels page</a>.</p>
+
+      <div class="groups">
+        <div class="side">
+          <div id="groupList" class="group-list" role="group" aria-label="Show channels in"></div>
+          <form id="newGroup" class="new-group">
+            <input id="newGroupName" type="text" maxlength="40" placeholder="New group name" aria-label="New group name" autocomplete="off">
+            <button type="submit" class="btn">Add</button>
+          </form>
+        </div>
+
+        <div class="channels">
+          <div class="channels-head">
+            <h3 id="viewTitle"></h3>
+            <form id="renameForm" class="rename" hidden>
+              <input id="renameInput" type="text" maxlength="40" aria-label="Group name" autocomplete="off">
+              <button type="submit" class="btn">Save</button>
+              <button id="renameCancel" type="button" class="btn quiet">Cancel</button>
+            </form>
+            <div id="groupTools" class="tools">
+              <button id="renameGroup" type="button" class="icon-btn" title="Rename Group" aria-label="Rename group" data-icon="edit"></button>
+              <button id="moveUp" type="button" class="icon-btn" title="Move Group Up" aria-label="Move group up" data-icon="up"></button>
+              <button id="moveDown" type="button" class="icon-btn" title="Move Group Down" aria-label="Move group down" data-icon="down"></button>
+              <button id="deleteGroup" type="button" class="icon-btn danger" title="Delete Group" aria-label="Delete group" data-icon="trash"></button>
+            </div>
+          </div>
+
+          <div id="channelTools" class="channel-tools">
+            <input id="channelSearch" type="search" placeholder="Search channels" aria-label="Search channels" autocomplete="off">
+            <label class="select-all"><input id="selectAll" type="checkbox"> Select all</label>
+            <form id="moveForm" class="move">
+              <select id="moveTarget" aria-label="Move selected channels to"></select>
+              <button id="moveButton" type="submit" class="btn primary">Move</button>
+            </form>
+          </div>
+
+          <ul id="channelList" class="channel-list"></ul>
+          <p id="channelEmpty" class="empty" hidden></p>
+        </div>
+      </div>
+      <p class="msg"><span id="groupMsg" role="status"></span> <button id="undo" type="button" class="text-btn" hidden>Undo</button></p>
+    </section>
+
+    <section aria-labelledby="playbackTitle">
+      <h2 id="playbackTitle">Playback</h2>
+      <label class="setting">
+        <span>
+          <span class="setting-name">Start Videos Paused</span>
+          <span class="hint">Opened videos wait for you to press play. Ads still play.</span>
+        </span>
+        <input id="startPaused" type="checkbox" role="switch">
+      </label>
+    </section>
+
+    <section aria-labelledby="savedTitle">
+      <h2 id="savedTitle">Saved Timestamps <span id="savedCount" class="count" hidden></span></h2>
+      <ul id="saved" class="saved"></ul>
+    </section>
+
+    <section aria-labelledby="backupTitle">
+      <h2 id="backupTitle">Backup</h2>
+      <p class="hint">A backup file holds your video marks and channel groups. Importing adds to what you have:
+        only videos and channels listed in the file are updated.</p>
+      <div class="row">
+        <button id="export" type="button" class="btn"><span data-icon="export"></span>Export</button>
+        <button id="import" type="button" class="btn"><span data-icon="import"></span>Import</button>
+        <input id="file" type="file" accept="application/json,.json" aria-label="Backup file" hidden>
+      </div>
+      <p id="backupMsg" class="msg" role="status"></p>
+    </section>
+  </main>
+  <script src="../scripts/shared.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

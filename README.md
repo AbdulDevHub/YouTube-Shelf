@@ -1,8 +1,8 @@
-# YouTube Watch Marker: Track Watched Videos and Resume Timestamps
+# WatchShelf: Track Watched YouTube Videos, Resume Timestamps and Group Channels
 
-![YouTube Watch Marker: mark videos as watched or save where you stopped](assets/og-image.png)
+![WatchShelf: mark videos as watched, resume where you left off and group your channels](assets/og-image.png)
 
-**YouTube Watch Marker** is a lightweight, privacy-friendly Chrome extension (Manifest V3) that shows which YouTube videos you've already watched. Mark a video as watched or save your timestamp from the player, and see "Watched" / "Watched Till 12:34" badges on every channel's **Videos** tab. Clicking a timestamped video resumes right where you stopped. Sort your subscriptions into groups to find channels faster. Everything stays in your browser.
+**WatchShelf** is a lightweight, privacy-friendly Chrome extension (Manifest V3) that shows which YouTube videos you've already watched. Mark a video as watched or save your timestamp from the player, and see "Watched" / "Watched Till 12:34" badges on every channel's **Videos** tab. Clicking a timestamped video resumes right where you stopped. Sort your subscriptions into groups to find channels faster. Everything stays in your browser.
 
 Keywords: YouTube watched videos, YouTube watch history tracker, resume YouTube video, save YouTube timestamp, mark as watched, YouTube subscription groups, Chrome extension.
 
@@ -49,7 +49,7 @@ To set up groups, open your [YouTube channels page](https://www.youtube.com/feed
 ## File Structure
 
 ```text
-YouTube Watch Marker/
+WatchShelf/
 ├── assets/
 │   ├── icon16.png
 │   ├── icon48.png

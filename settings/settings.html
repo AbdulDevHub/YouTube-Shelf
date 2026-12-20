@@ -3,34 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YouTube Watch Marker Settings</title>
+  <title>WatchShelf</title>
   <link rel="icon" href="../assets/icon48.png">
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
-  <main>
-    <header class="page-head">
-      <img src="../assets/icon48.png" alt="" width="32" height="32">
-      <h1>Watch Marker Settings</h1>
-    </header>
+  <div class="app">
+    <aside class="sidebar">
+      <h1 class="brand"><img src="../assets/icon48.png" alt="" width="28" height="28">WatchShelf</h1>
 
-    <section aria-labelledby="groupsTitle">
-      <h2 id="groupsTitle">Channel Groups</h2>
-      <p class="hint">Groups become filter buttons on your
-        <a href="https://www.youtube.com/feed/channels">YouTube channels page</a>.</p>
+      <button id="showSaved" type="button" class="feature">
+        <span class="feature-icon" data-icon="clock"></span>
+        <span class="feature-text">
+          <span class="feature-name">Saved Timestamps</span>
+          <span id="savedCount" class="hint"></span>
+        </span>
+      </button>
 
-      <div class="groups">
-        <div class="side">
-          <div id="groupList" class="group-list" role="group" aria-label="Show channels in"></div>
-          <form id="newGroup" class="new-group">
-            <input id="newGroupName" type="text" maxlength="40" placeholder="New group name" aria-label="New group name" autocomplete="off">
-            <button type="submit" class="btn">Add</button>
-          </form>
+      <nav aria-label="Channel groups">
+        <h2 class="side-title" id="groupsTitle">Channel Groups</h2>
+        <div id="groupList" class="nav-list" role="group" aria-labelledby="groupsTitle"></div>
+        <form id="newGroup" class="new-group">
+          <input id="newGroupName" type="text" maxlength="40" placeholder="New group name" aria-label="New group name" autocomplete="off">
+          <button type="submit" class="btn">Add</button>
+        </form>
+      </nav>
+
+      <div class="prefs">
+        <label class="setting">
+          <span>
+            <span class="setting-name">Start Videos Paused</span>
+            <span class="hint">Opened videos wait for you to press play. Ads still play.</span>
+          </span>
+          <input id="startPaused" type="checkbox" role="switch">
+        </label>
+        <div class="backup">
+          <h2 class="side-title">Backup</h2>
+          <p class="hint">Your video marks and groups in one file. Importing only updates what the file lists.</p>
+          <div class="row">
+            <button id="export" type="button" class="btn"><span data-icon="export"></span>Export</button>
+            <button id="import" type="button" class="btn"><span data-icon="import"></span>Import</button>
+            <input id="file" type="file" accept="application/json,.json" aria-label="Backup file" hidden>
+          </div>
+          <p id="backupMsg" class="msg" role="status"></p>
         </div>
+      </div>
+    </aside>
 
-        <div class="channels">
+    <main>
+      <section id="channelsView" aria-labelledby="viewTitle">
+        <div class="toolbar">
           <div class="channels-head">
-            <h3 id="viewTitle"></h3>
+            <h2 id="viewTitle"></h2>
             <form id="renameForm" class="rename" hidden>
               <input id="renameInput" type="text" maxlength="40" aria-label="Group name" autocomplete="off">
               <button type="submit" class="btn">Save</button>
@@ -52,42 +76,18 @@
               <button id="moveButton" type="submit" class="btn primary">Move</button>
             </form>
           </div>
-
-          <ul id="channelList" class="channel-list"></ul>
-          <p id="channelEmpty" class="empty" hidden></p>
+          <p class="msg"><span id="groupMsg" role="status"></span> <button id="undo" type="button" class="text-btn" hidden>Undo</button></p>
         </div>
-      </div>
-      <p class="msg"><span id="groupMsg" role="status"></span> <button id="undo" type="button" class="text-btn" hidden>Undo</button></p>
-    </section>
+        <ul id="channelList" class="channel-grid"></ul>
+        <p id="channelEmpty" class="empty" hidden></p>
+      </section>
 
-    <section aria-labelledby="playbackTitle">
-      <h2 id="playbackTitle">Playback</h2>
-      <label class="setting">
-        <span>
-          <span class="setting-name">Start Videos Paused</span>
-          <span class="hint">Opened videos wait for you to press play. Ads still play.</span>
-        </span>
-        <input id="startPaused" type="checkbox" role="switch">
-      </label>
-    </section>
-
-    <section aria-labelledby="savedTitle">
-      <h2 id="savedTitle">Saved Timestamps <span id="savedCount" class="count" hidden></span></h2>
-      <ul id="saved" class="saved"></ul>
-    </section>
-
-    <section aria-labelledby="backupTitle">
-      <h2 id="backupTitle">Backup</h2>
-      <p class="hint">A backup file holds your video marks and channel groups. Importing adds to what you have:
-        only videos and channels listed in the file are updated.</p>
-      <div class="row">
-        <button id="export" type="button" class="btn"><span data-icon="export"></span>Export</button>
-        <button id="import" type="button" class="btn"><span data-icon="import"></span>Import</button>
-        <input id="file" type="file" accept="application/json,.json" aria-label="Backup file" hidden>
-      </div>
-      <p id="backupMsg" class="msg" role="status"></p>
-    </section>
-  </main>
+      <section id="savedView" aria-labelledby="savedTitle" hidden>
+        <div class="channels-head"><h2 id="savedTitle">Saved Timestamps</h2></div>
+        <ul id="saved" class="saved"></ul>
+      </section>
+    </main>
+  </div>
   <script src="../scripts/shared.js"></script>
   <script src="settings.js"></script>
 </body>

@@ -11,6 +11,9 @@ Verify: node --check scripts/shared.js && node --check scripts/content.js && nod
 
 ## Overview
 
+WatchShelf, called YouTube Watch Marker until 2026-12-20. Code prefixes (`YTWM`, `ytwm-`), storage keys and the
+`youtube-marks-*.json` backup name keep the old initials on purpose, so existing data still loads.
+
 Manifest V3 Chrome extension. Marks YouTube videos as watched or saves a timestamp, stored locally.
 Shows badges on channel `/videos` tabs and an in-player menu on watch pages. Videos that end are
 auto-marked watched; `/feed/channels` shows a "New video" badge per channel, with group filter chips
@@ -34,7 +37,7 @@ Permissions: `storage`; host `https://www.youtube.com/*`.
 - `scripts/shared.js`: global `YTWM` (storage, labels, icons, `applyAction`). Loaded by the content script, and by the settings page via script tag.
 - `scripts/content.js`: badges on /videos cards, the player button and menu on /watch, auto-mark on `ended`, `channelCheck` (new-video badges on /feed/channels) and `historyPanel` (saved timestamps as a card grid prepended to `ytd-browse[page-subtype="history"] #primary`, re-rendered only when the list's signature changes; CSS hides YouTube's "This list has no videos." `ytd-message-renderer` while it's shown, since the owner keeps watch history off).
 - `YTWM.savedTimestamps` and `YTWM.loadTitle` (oEmbed, cached as `title:<id>`) are shared by the settings page and the history panel.
-- `settings/`: full-tab options page (channel groups, Start Videos Paused, saved list, import/export). `scripts/background.js` opens it from the toolbar icon, and on the `openSettings` message from the channels page.
+- `settings/`: full-window options page. The sidebar holds the groups, Saved Timestamps, Start Videos Paused and backup (the last two pinned; only the group list scrolls); the main area shows a channel grid or the saved videos (`state.view.kind`). The owner disliked a long page with the smaller settings stacked below the groups. `scripts/background.js` opens it from the toolbar icon, and on the `openSettings` message from the channels page.
 - Channel groups: `groups` -> `[{ name, handles }]` in display order, each channel in one group. `YTWM.groups` holds the rules (`normalize`, `assign`, `merge`). `channelGroups` in `content.js` renders the chip and search bar at the top of `ytd-section-list-renderer` on `ytd-browse[page-subtype="subscriptions-channels"]` and hides rows with `data-ytwm-hidden` (never moves them). It only touches child nodes when something changed, because the scanner observes the whole page.
 - `channels` -> `[{ handle, name, avatar }]` is saved by each visit to /feed/channels (`channelGroups.queueSave`, once the list has been stable for 1.5 s), since the settings page can't see YouTube. Not exported. Avatars load lazily, so some are empty until seen.
 - Marks live in `chrome.storage.local` as `v:<videoId>` -> `{ s: "w", at }` or `{ s: "t", t, at }`.

@@ -21,17 +21,31 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## In progress
 
-- Owner to reload the extension, open /feed/channels, import the groups file from Downloads, and check both pages.
-- `screenshots/Subscribtion Feed.png` predates the chips and compact rows; retake it once the owner has reloaded (it shows their subscriptions, so ask first).
+- The owner may ask for more changes to the settings page or channels page.
 - Owner to test "Start Videos Paused" (now on the settings page, on by default): opened videos pause once they start, ads still play.
 - Owner to upload `assets/og-image.png` as the repo social preview (GitHub Settings > Social preview; no API for it) and to try the resume-on-click in a browser.
 - Owner to reload the extension and confirm the green player icon (not yet seen in a browser).
 
 ## Next steps
 
+Finish the rename to WatchShelf. The in-app name, README and banner are done; the folder and the GitHub repo still have the old name. Walk the owner through this, in order:
+
+1. **Export first.** Toolbar icon -> Export, then check the file lists the video marks and groups. Chrome gives an unpacked extension its ID from its folder path, so a renamed folder loads as a new extension with empty storage.
+2. Close the editor and any Claude session in the folder, then rename the folder. Claude Code keys its sessions and memory to the folder path, so start a new session there; this file carries the context.
+3. In `chrome://extensions`, Load unpacked from the renamed folder, open settings and Import the exported file. Compare the counts with the old copy before removing the old entry: removing it deletes its data.
+4. Open /feed/channels once so the channel list is saved again, and set "Start Videos Paused" again if it was off (neither is in the export).
+5. Rename the GitHub repo (ask first), then update `git remote set-url origin`, the repo description and the social preview image.
+6. Optional: add a `key` to the manifest so the extension ID no longer depends on the folder path. It changes the ID once, so do it before step 3 or not at all.
+
+Other:
+
 - Verify an ad ending doesn't auto-mark.
 
 ## Session log
+
+- 2026-12-20 (evening): Renamed to WatchShelf (the old name clashed with existing Chrome extensions, and YouTube's branding rules discourage "YouTube" in app names). Saved Timestamps moved to its own button at the top of the settings sidebar. Banner image remade.
+
+- 2026-12-20 (later): Owner confirmed the groups work and approved showing their real channels in `Subscribtion Feed.png` (retaken). Settings page redesigned from a long page into a sidebar plus full-window workspace; checked in Chromium in dark, light and phone width, and with 14 groups.
 
 - 2026-12-20: Channel groups and settings page, replacing the popup (`scripting` permission dropped). Checked by driving the real extension in Playwright's Chromium with a stand-in channels page (import, chips, search, group editing, export, phone width), and by trying the bar and compact-row CSS on the owner's live channels page. Importing a groups-only file left all marks identical.
 

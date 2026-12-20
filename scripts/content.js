@@ -794,8 +794,8 @@
       const button = document.createElement("button")
       button.id = BUTTON_ID
       button.className = "ytp-button"
-      button.title = "Watch Marker"
-      button.setAttribute("aria-label", "Watch Marker")
+      button.title = "WatchShelf"
+      button.setAttribute("aria-label", "WatchShelf")
       // Outlined ring + check, drawn to match YouTube's own "i" button. The check is
       // centred on the ring's centre (18, 18).
       button.innerHTML = `

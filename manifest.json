@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Watch Marker",
+  "name": "WatchShelf",
   "version": "1.3.0",
   "description": "Mark YouTube videos as watched, save timestamps and group your subscriptions. Stored locally.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.youtube.com/*"],
   "action": {
-    "default_title": "Open Watch Marker Settings"
+    "default_title": "Open WatchShelf"
   },
   "background": {
     "service_worker": "scripts/background.js"

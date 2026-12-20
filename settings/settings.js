@@ -9,7 +9,7 @@
   const state = {
     groups: [], // [{ name, handles }] in display order
     channels: [], // [{ handle, name, avatar }] saved by the channels page
-    view: { kind: "all", name: null }, // kind: "all" | "group" | "none" (ungrouped)
+    view: { kind: "all", name: null }, // kind: "all" | "group" | "none" (ungrouped) | "saved"
     selected: new Set(), // handles ticked in the current view
     renaming: false,
     undo: null, // groups as they were before the last delete
@@ -39,6 +39,9 @@
     channelEmpty: $("channelEmpty"),
     groupMsg: $("groupMsg"),
     undo: $("undo"),
+    channelsView: $("channelsView"),
+    savedView: $("savedView"),
+    showSaved: $("showSaved"),
     startPaused: $("startPaused"),
     saved: $("saved"),
     savedCount: $("savedCount"),
@@ -122,6 +125,7 @@
     },
 
     add() {
+      if (state.view.kind === "saved") groups.show("all") // messages appear in the channels view
       const name = groups.checkName(elements.newGroupName.value)
       if (!name) return
       elements.newGroupName.value = ""
@@ -205,11 +209,11 @@
       const focused = [...elements.groupList.children].indexOf(document.activeElement)
       elements.groupList.replaceChildren(
         ...items.map(([kind, name, text, count]) => {
-          const button = utils.create("button", "group-item")
+          const button = utils.create("button", "nav-item")
           button.type = "button"
           button.append(utils.create("span", "", text), utils.create("span", "", count))
           const active = state.view.kind === kind && state.view.name === name
-          button.setAttribute("aria-pressed", String(active))
+          if (active) button.setAttribute("aria-current", "true")
           button.addEventListener("click", () => groups.show(kind, name))
           return button
         })
@@ -248,9 +252,11 @@
         image.loading = "lazy"
         avatar.replaceChildren(image)
       }
-      row.append(box, avatar, utils.create("span", "name", channel.name))
+      const about = utils.create("span", "about")
+      about.append(utils.create("span", "name", channel.name))
+      row.append(box, avatar, about)
       if (state.view.kind === "all") {
-        row.append(utils.create("span", "in", groups.groupOf(channel.handle)?.name ?? "Ungrouped"))
+        about.append(utils.create("span", "in", groups.groupOf(channel.handle)?.name ?? "Ungrouped"))
       }
       const item = document.createElement("li")
       item.append(row)
@@ -308,6 +314,11 @@
         state.view = { kind: "all", name: null } // renamed or deleted in another tab
         state.renaming = false
       }
+      const onSaved = state.view.kind === "saved"
+      elements.channelsView.hidden = onSaved
+      elements.savedView.hidden = !onSaved
+      if (onSaved) elements.showSaved.setAttribute("aria-current", "true")
+      else elements.showSaved.removeAttribute("aria-current")
       groups.renderList()
       groups.renderHead()
       groups.renderTargets()
@@ -328,7 +339,11 @@
       const link = document.createElement("a")
       link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${mark.t}s`
       const title = utils.create("span", "t", "Loading…")
-      link.append(title, utils.create("span", "at", `Resume at ${YTWM.fmt(mark.t)}`))
+      const thumb = document.createElement("img")
+      thumb.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`
+      thumb.alt = ""
+      thumb.loading = "lazy"
+      link.append(thumb, title, utils.create("span", "at", `Resume at ${YTWM.fmt(mark.t)}`))
       YTWM.loadTitle(id).then((text) => {
         title.textContent = text || id
       })
@@ -341,7 +356,8 @@
       const items = YTWM.savedTimestamps(await loadAll())
       const none = "No saved timestamps yet. Save one from the check icon in the player."
       elements.savedCount.textContent = items.length
-      elements.savedCount.hidden = !items.length
+        ? `${utils.plural(items.length, "video")} to resume`
+        : "None saved yet"
       elements.saved.replaceChildren(
         ...(items.length ? items.map(saved.item) : [utils.create("li", "none", none)])
       )
@@ -405,7 +421,7 @@
         backup.report("Imported", marks, incoming.length)
       } catch {
         elements.backupMsg.textContent =
-          "That file isn't a Watch Marker backup. Choose a JSON file you exported here."
+          "That file isn't a WatchShelf backup. Choose a JSON file you exported here."
       }
       elements.fileInput.value = ""
     },
@@ -443,6 +459,7 @@
     elements.moveDown.addEventListener("click", () => groups.shift(1))
     elements.deleteGroup.addEventListener("click", groups.remove)
     elements.undo.addEventListener("click", groups.undoRemove)
+    elements.showSaved.addEventListener("click", () => groups.show("saved"))
     elements.channelSearch.addEventListener("input", groups.renderChannels)
     elements.selectAll.addEventListener("change", () => {
       const handles = groups.visible().map((channel) => channel.handle)

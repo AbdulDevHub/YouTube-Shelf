@@ -421,7 +421,7 @@
         backup.report("Imported", marks, incoming.length)
       } catch {
         elements.backupMsg.textContent =
-          "That file isn't a WatchShelf backup. Choose a JSON file you exported here."
+          "That file isn't a YouTube Shelf backup. Choose a JSON file you exported here."
       }
       elements.fileInput.value = ""
     },

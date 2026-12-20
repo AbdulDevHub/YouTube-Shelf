@@ -54,10 +54,10 @@ Keywords: YouTube watched videos, YouTube watch history tracker, resume YouTube 
 
 ## 📦 Installation
 
-1. Clone or download this repository. (The latest release, v1.2.0, is older: it has no channel groups or settings page.)
+1. Download `youtube-shelf-extension.zip` from the [latest release](https://github.com/AbdulDevHub/YouTube-Shelf/releases/latest) and unzip it, or clone this repository.
 2. Open Chrome and navigate to `chrome://extensions/`.
 3. Enable **Developer mode** using the toggle switch in the top right corner.
-4. Click **Load unpacked** and select the repository folder.
+4. Click **Load unpacked** and select the unzipped folder.
 
 To set up groups, open your [YouTube channels page](https://www.youtube.com/feed/channels) once so the extension can list your subscriptions, then click the extension's toolbar icon.
 

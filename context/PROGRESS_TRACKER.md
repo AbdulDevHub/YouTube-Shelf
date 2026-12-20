@@ -28,6 +28,8 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## Next steps
 
+**Before any push:** GitHub has two README commits from 2026-12-12 (`63bcc9f` shared README layout, `be9f4b7` header image and badges) that this copy lacks, and `README.md` conflicts. Merge `origin/main`, keep GitHub's layout, and bring in the WatchShelf name, channel groups and settings page text. Check whether `.github/readme-header.webp` shows the old name. Never force-push over them.
+
 Finish the rename to WatchShelf. The in-app name, README and banner are done; the folder and the GitHub repo still have the old name. Walk the owner through this, in order:
 
 1. **Export first.** Toolbar icon -> Export, then check the file lists the video marks and groups. Chrome gives an unpacked extension its ID from its folder path, so a renamed folder loads as a new extension with empty storage.

@@ -10,17 +10,18 @@ them into the "Earlier history" paragraph instead of deleting them.
 - Mark watched / save timestamp / clear, from an in-player menu (button in the player's top-right).
 - Badges ("✓ Marked Watched", "⏱ Watched Till m:ss") on channel /videos tabs.
 - Settings page (toolbar icon): channel groups, Start Videos Paused, saved timestamps, import/export as JSON. The popup is gone.
-- `/feed/channels` has group filter chips with new-video counts, a search box and compact rows.
+- `/feed/channels` has status chips (All, New Videos with a count, Watched), a styled group dropdown, a search box and compact rows.
 - When a video ends (or is skipped to the end), it is auto-marked watched (overwriting a saved timestamp), the player menu opens automatically and the player button stays visible and correctly placed.
-- `/feed/channels` shows "● New video" / "✓ Up to date" per channel, from each channel's latest video (cached 24h).
+- `/feed/channels` shows "● New video" / "✓ Up to date" per channel, from each channel's latest video, rechecked once the last check is over an hour old.
 - The player button turns light green while the current video is marked watched.
 - Clicking a timestamped video on a /videos tab resumes at the saved time (links get `&t=Ns`).
 - `/feed/history` shows a "Saved timestamps" card grid (thumbnail with time badge, title, resume time, hover remove button) in the main column; YouTube's empty-history message is hidden.
 - Repo SEO: keyworded README title/intro, GitHub description and topics, `assets/og-image.png` (1280x640).
-- Version 1.3.0.
+- Version 1.4.0.
 
 ## In progress
 
+- Owner reloaded the extension; the new channels page filters run on their live page (checked 2026-12-20, and `screenshots/Subscribtion Feed.png` retaken from it).
 - The owner may ask for more changes to the settings page or channels page.
 - Owner to test "Start Videos Paused" (now on the settings page, on by default): opened videos pause once they start, ads still play.
 - Owner to upload `assets/og-image.png` as the repo social preview (GitHub Settings > Social preview; no API for it) and to try the resume-on-click in a browser.
@@ -28,24 +29,21 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## Next steps
 
-**Decide the name first:** the owner wants to explore "YouTube Shelf" instead of WatchShelf. Settle it before renaming the folder or the GitHub repo, so that happens once. To weigh up: YouTube's branding guidelines (written for apps using its API, which this one doesn't) say not to put "YouTube" in an app name, a "TubeShelf" playlist extension already exists, and "YouTube Shelf" itself hasn't been checked for clashes.
+**Before any push:** GitHub has two README commits from 2026-12-12 (`63bcc9f` shared README layout, `be9f4b7` header image and badges) that this copy lacks, and `README.md` conflicts. Merge `origin/main`, keep GitHub's layout, and bring in the YouTube Shelf name, channel groups and settings page text. Check whether `.github/readme-header.webp` shows the old name. Never force-push over them.
 
-**Before any push:** GitHub has two README commits from 2026-12-12 (`63bcc9f` shared README layout, `be9f4b7` header image and badges) that this copy lacks, and `README.md` conflicts. Merge `origin/main`, keep GitHub's layout, and bring in the WatchShelf name, channel groups and settings page text. Check whether `.github/readme-header.webp` shows the old name. Never force-push over them.
+Finish the rename to YouTube Shelf. The app, docs, banner, local folder and GitHub repo (`AbdulDevHub/YouTube-Shelf`) are done. Left:
 
-Finish the rename to WatchShelf. The in-app name, README and banner are done; the folder and the GitHub repo still have the old name. Walk the owner through this, in order:
-
-1. **Export first.** Toolbar icon -> Export, then check the file lists the video marks and groups. Chrome gives an unpacked extension its ID from its folder path, so a renamed folder loads as a new extension with empty storage.
-2. Close the editor and any Claude session in the folder, then rename the folder. Claude Code keys its sessions and memory to the folder path, so start a new session there; this file carries the context.
-3. In `chrome://extensions`, Load unpacked from the renamed folder, open settings and Import the exported file. Compare the counts with the old copy before removing the old entry: removing it deletes its data.
-4. Open /feed/channels once so the channel list is saved again, and set "Start Videos Paused" again if it was off (neither is in the export).
-5. Rename the GitHub repo (ask first), then update `git remote set-url origin`, the repo description and the social preview image.
-6. Optional: add a `key` to the manifest so the extension ID no longer depends on the folder path. It changes the ID once, so do it before step 3 or not at all.
+1. Confirm the extension is loaded from the renamed folder with all marks and groups. Chrome gives an unpacked extension its ID from its folder path, so a new folder loads with empty storage: export from the old entry, import into the new one, compare counts, and only then remove the old entry (removing it deletes its data). "Start Videos Paused" isn't in the export.
+2. GitHub's README (not merged here yet) still links to the old repo name and to `youtube-watch-marker-extension.zip`; the repo links redirect, but fix them in the merge. Upload the new social preview image.
+3. Known and accepted: YouTube's branding guidelines say not to put "YouTube" in an app name, which could matter for a Chrome Web Store listing.
 
 Other:
 
 - Verify an ad ending doesn't auto-mark.
 
 ## Session log
+
+- 2026-12-20 (night): Owner chose the name YouTube Shelf; replaced WatchShelf in the app, README, banner and settings screenshot. Group chips on /feed/channels became a dropdown, next to new status chips based on each channel's newest video. A Watching chip and pill were tried and dropped the same day (the history page covers it). The page opens on New Videos, and picking a group shows the whole group. The new-video check now reuses answers for 1 hour instead of 24 (a settings option for it was tried and dropped: too much space). Tested with the real extension in Chromium on a stand-in page (statuses, status plus group, live updates, deleted group, keyboard, phone width); on the owner's live page only the bar's look was previewed.
 
 - 2026-12-20 (evening): Renamed to WatchShelf (the old name clashed with existing Chrome extensions, and YouTube's branding rules discourage "YouTube" in app names). Saved Timestamps moved to its own button at the top of the settings sidebar. Banner image remade.
 

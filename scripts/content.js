@@ -12,7 +12,7 @@
   const preferences = {
     scanDelayMs: 100, // debounce between DOM changes and a re-scan
     flashMs: 1800, // how long a confirmation stays in the menu status line
-    channelCacheMs: 24 * 60 * 60 * 1000, // how long a channel's latest video id is reused
+    channelCacheMs: 60 * 60 * 1000, // how long a channel's latest video id is reused (owner: 1 hour)
     channelSettleMs: 1500, // how long the subscription list must stay unchanged before it's saved
     channelConcurrency: 3, // simultaneous /videos page fetches on the channels feed
     resumeWindowMs: 2 * 60 * 1000, // how long a clicked card's resume waits (covers pre-roll ads)
@@ -37,7 +37,7 @@
       active: 0,
     },
     groups: [], // [{ name, handles }] from the settings page
-    filter: { kind: "all", name: null }, // chip in use; kind: "all" | "group" | "none" (ungrouped)
+    filter: { status: "new", group: "all" }, // see CHANNEL_FILTERS and channelGroups.groupOptions
     channelSave: { signature: null, timer: null }, // pending save of the list for the settings page
   }
 
@@ -47,6 +47,13 @@
   const PANEL_ID = "ytwm-history-panel"
   const BAR_ID = "ytwm-channel-bar"
   const CHANNELS_PAGE = 'ytd-browse[page-subtype="subscriptions-channels"]'
+  // Chips on /feed/channels. A channel's status comes from its newest video (channelCheck.statusOf).
+  const CHANNEL_FILTERS = [
+    { status: "all", label: "All" },
+    { status: "new", label: "New Videos" },
+    { status: "watched", label: "Watched" },
+  ]
+  const CHANNEL_PILLS = { new: "● New video", watched: "✓ Up to date" }
   const LATEST_PREFIX = "latest:" // storage key: latest:<@handle> -> { id, at }
 
   const SELECTORS = {
@@ -129,7 +136,7 @@
       border-radius: 10px; font: 500 12px/1.5 Roboto, Arial, sans-serif;
     }
     .ytwm-chan-new { background: #8b5cf6; color: #fff; }
-    .ytwm-chan-seen { color: var(--yt-spec-text-secondary, #aaa); padding-left: 0; }
+    .ytwm-chan-watched { color: var(--yt-spec-text-secondary, #aaa); padding-left: 0; }
 
     /* /feed/channels: compact rows, with the new-video pill beside the Subscribed button */
     ${CHANNELS_PAGE} ytd-channel-renderer { margin-bottom: 8px !important; }
@@ -145,15 +152,15 @@
     ${CHANNELS_PAGE} ytd-channel-renderer :is(#buttons, #subscribe-button) { padding: 0 !important; }
     ${CHANNELS_PAGE} .ytwm-chan { top: 50%; right: 174px; transform: translateY(-50%); white-space: nowrap; }
 
-    /* /feed/channels: group chips and search above the list */
+    /* /feed/channels: search, status chips and group dropdown above the list */
     #${BAR_ID} {
-      --ytwm-fg: #0f0f0f; --ytwm-muted: #606060; --ytwm-bg: #fff; --ytwm-chip: rgba(0, 0, 0, 0.05);
+      --ytwm-fg: #0f0f0f; --ytwm-muted: #606060; --ytwm-bg: #fff; --ytwm-menu: #fff; --ytwm-chip: rgba(0, 0, 0, 0.05);
       --ytwm-chip-hover: rgba(0, 0, 0, 0.1); --ytwm-field: #8a8a8a; --ytwm-focus: #065fd4;
       display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0 0;
       color: var(--ytwm-fg); font: 500 14px/20px Roboto, Arial, sans-serif;
     }
     html[dark] #${BAR_ID} {
-      --ytwm-fg: #f1f1f1; --ytwm-muted: #aaa; --ytwm-bg: #0f0f0f; --ytwm-chip: rgba(255, 255, 255, 0.1);
+      --ytwm-fg: #f1f1f1; --ytwm-muted: #aaa; --ytwm-bg: #0f0f0f; --ytwm-menu: #282828; --ytwm-chip: rgba(255, 255, 255, 0.1);
       --ytwm-chip-hover: rgba(255, 255, 255, 0.2); --ytwm-field: #757575; --ytwm-focus: #3ea6ff;
     }
     #${BAR_ID} [hidden] { display: none !important; }
@@ -168,14 +175,46 @@
       color: inherit; font: 400 14px/20px Roboto, Arial, sans-serif;
     }
     #${BAR_ID} input::placeholder { color: var(--ytwm-muted); opacity: 1; }
-    #${BAR_ID} .ytwm-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; }
+    #${BAR_ID} .ytwm-filters { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; }
+    #${BAR_ID} .ytwm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
     #${BAR_ID} button {
       display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; padding: 0 12px;
       border: 0; border-radius: 8px; background: var(--ytwm-chip); color: inherit; font: inherit; cursor: pointer;
     }
     #${BAR_ID} button:hover { background: var(--ytwm-chip-hover); }
     #${BAR_ID} button[aria-pressed="true"] { background: var(--ytwm-fg); color: var(--ytwm-bg); }
-    #${BAR_ID} :is(button, input):focus-visible { outline: 2px solid var(--ytwm-focus); outline-offset: 2px; }
+    #${BAR_ID} .ytwm-select { position: relative; max-width: 100%; }
+    #${BAR_ID} .ytwm-select svg {
+      position: absolute; top: 9px; right: 10px; width: 18px; height: 18px; pointer-events: none;
+    }
+    #${BAR_ID} select {
+      appearance: none; height: 36px; max-width: 100%; margin: 0; padding: 0 36px 0 12px;
+      border: 0; border-radius: 8px; background: var(--ytwm-chip); color: inherit; font: inherit;
+      text-overflow: ellipsis; cursor: pointer;
+    }
+    #${BAR_ID} select:hover { background: var(--ytwm-chip-hover); }
+    #${BAR_ID} .ytwm-select[data-on] { color: var(--ytwm-bg); }
+    #${BAR_ID} .ytwm-select[data-on] select { background: var(--ytwm-fg); }
+    #${BAR_ID} option { background: var(--ytwm-menu); color: var(--ytwm-fg); }
+    /* Chrome 135+ lets the open list be styled too; older versions keep the system list */
+    @supports (appearance: base-select) {
+      #${BAR_ID} select, #${BAR_ID} select::picker(select) { appearance: base-select; }
+      #${BAR_ID} select { display: inline-flex; align-items: center; }
+      #${BAR_ID} select::picker-icon { display: none; }
+      #${BAR_ID} select::picker(select) {
+        box-sizing: border-box; min-width: max(200px, anchor-size(width)); max-height: 60vh;
+        margin: 6px 0; padding: 6px; border: 1px solid var(--ytwm-chip-hover); border-radius: 12px;
+        background: var(--ytwm-menu); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      }
+      #${BAR_ID} option {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        min-height: 36px; padding: 0 12px; border-radius: 8px; outline: none; cursor: pointer;
+      }
+      #${BAR_ID} option:is(:hover, :focus) { background: var(--ytwm-chip-hover); }
+      #${BAR_ID} option:focus-visible { outline: 2px solid var(--ytwm-focus); outline-offset: -2px; }
+      #${BAR_ID} option::checkmark { order: 1; }
+    }
+    #${BAR_ID} :is(button, input, select):focus-visible { outline: 2px solid var(--ytwm-focus); outline-offset: 2px; }
     #${BAR_ID} .ytwm-new {
       min-width: 8px; padding: 0 6px; border-radius: 10px; background: #7c3aed; color: #fff;
       font-size: 12px; text-align: center; font-variant-numeric: tabular-nums;
@@ -341,7 +380,8 @@
 
   // ----------------------------- CHANNEL CHECK -----------------------------
   // On /feed/channels, tags each subscribed channel as "New video" when its newest video has no
-  // mark. The newest video comes from the channel's /videos page (fetched, then cached).
+  // mark. The newest video comes from the channel's /videos page. The cached answer shows at once,
+// and is fetched again once it's older than preferences.channelCacheMs.
   const channelCheck = {
     handleOf(row) {
       const href = row.querySelector("a#main-link")?.getAttribute("href") || ""
@@ -368,6 +408,10 @@
     async latestFor(handle) {
       const key = LATEST_PREFIX + handle
       const cached = (await chrome.storage.local.get(key))[key]
+      if (cached?.id) {
+        state.channels.latest.set(handle, cached.id) // shown while a newer answer is fetched
+        scanner.schedule()
+      }
       if (cached && Date.now() - cached.at < preferences.channelCacheMs) return cached.id
       const id = await channelCheck.fetchLatest(handle)
       if (id) await chrome.storage.local.set({ [key]: { id, at: Date.now() } })
@@ -397,11 +441,18 @@
       channels.queue.length = 0
     },
 
+    // "new" | "watched" (marked watched or a saved timestamp), or null while the newest video isn't
+    // known
+    statusOf(handle) {
+      const id = state.channels.latest.get(handle)
+      if (!id) return null
+      return state.marks.has(id) ? "watched" : "new"
+    },
+
     render(row, handle) {
       const section = row.querySelector("#info-section")
       if (!section) return
-      const id = state.channels.latest.get(handle)
-      const want = id ? (state.marks.has(id) ? "seen" : "new") : null
+      const want = channelCheck.statusOf(handle)
       const existing = section.querySelector("[data-ytwm-chan]")
       if (existing?.dataset.ytwmChan === want) return
       existing?.remove()
@@ -410,7 +461,7 @@
       const badge = document.createElement("span")
       badge.className = `ytwm-chan ytwm-chan-${want}`
       badge.dataset.ytwmChan = want
-      badge.textContent = want === "new" ? "● New video" : "✓ Up to date"
+      badge.textContent = CHANNEL_PILLS[want]
       section.append(badge)
       state.hasBadges = true
     },
@@ -430,21 +481,24 @@
   }
 
   // ----------------------------- CHANNEL GROUPS -----------------------------
-  // On /feed/channels, a bar above the list filters it by group (made on the settings page) or by
-  // search. Rows are only hidden, never moved, so YouTube's own list stays intact.
+  // On /feed/channels, a bar above the list filters it by watch status (chips) and by group (a
+  // dropdown of the groups made on the settings page), or by search. Rows are only hidden, never
+  // moved, so YouTube's own list stays intact.
   const channelGroups = {
-    groupOf: (handle) => state.groups.find((group) => group.handles.includes(handle)) || null,
+    // Dropdown choices; the "g:" prefix keeps a group named "all" or "none" apart from the fixed ones
+    groupOptions: () => [
+      { value: "all", label: "All Groups" },
+      ...state.groups.map(({ name }) => ({ value: "g:" + name, label: name })),
+      { value: "none", label: "Ungrouped" },
+    ],
 
-    isNew(handle) {
-      const id = state.channels.latest.get(handle)
-      return !!id && !state.marks.has(id)
+    inGroup(handle, value) {
+      if (value === "all") return true
+      const group = state.groups.find(({ handles }) => handles.includes(handle))
+      return value === "none" ? !group : !!group && value === "g:" + group.name
     },
 
-    matches(handle, { kind, name }) {
-      if (kind === "all") return true
-      const group = handle ? channelGroups.groupOf(handle) : null
-      return kind === "none" ? !group : group?.name === name
-    },
+    hasStatus: (handle, status) => status === "all" || channelCheck.statusOf(handle) === status,
 
     // Touch the DOM only on a real change, or the scanner's observer would re-run forever
     setText(el, text) {
@@ -453,7 +507,7 @@
 
     remove() {
       document.getElementById(BAR_ID)?.remove()
-      state.filter = { kind: "all", name: null }
+      state.filter = { status: "new", group: "all" }
       clearTimeout(state.channelSave.timer)
       state.channelSave.signature = null
     },
@@ -467,7 +521,10 @@
           <input type="search" placeholder="Search your channels" aria-label="Search your channels" autocomplete="off">
         </div>
         <button type="button" class="ytwm-edit">${icon("settings")}<span>Edit Groups</span></button>
-        <div class="ytwm-chips" role="group" aria-label="Channel groups"></div>
+        <div class="ytwm-filters">
+          <div class="ytwm-chips" role="group" aria-label="Watch status"></div>
+          <div class="ytwm-select"><select aria-label="Channel group"></select>${icon("down")}</div>
+        </div>
         <p class="ytwm-empty" role="status" hidden></p>`
       const input = bar.querySelector("input")
       input.addEventListener("input", channelGroups.render)
@@ -475,24 +532,49 @@
       bar.querySelector(".ytwm-edit").addEventListener("click", () => {
         chrome.runtime.sendMessage({ type: "openSettings" })
       })
+      bar.querySelector(".ytwm-chips").append(...CHANNEL_FILTERS.map(channelGroups.createChip))
+      const select = bar.querySelector("select")
+      // Picking a group shows all of it; a chip clicked afterwards narrows that group
+      select.addEventListener("change", () => {
+        channelGroups.setFilter({ group: select.value, status: "all" })
+      })
+      select.addEventListener("keydown", (e) => e.stopPropagation())
       return bar
     },
 
-    createChip(filter, text) {
+    createChip({ status, label }) {
       const chip = document.createElement("button")
       chip.type = "button"
+      chip.dataset.status = status
       const name = document.createElement("span")
-      name.textContent = text
-      const count = document.createElement("span")
-      count.className = "ytwm-new"
-      count.hidden = true
-      chip.append(name, count)
-      chip.addEventListener("click", () => {
-        state.filter = filter
-        document.querySelector(`#${BAR_ID} input`).value = "" // a search covers every group
-        channelGroups.render()
-      })
+      name.textContent = label
+      chip.append(name)
+      if (status === "new") {
+        const count = document.createElement("span")
+        count.className = "ytwm-new"
+        chip.append(count)
+      }
+      chip.addEventListener("click", () => channelGroups.setFilter({ status }))
       return chip
+    },
+
+    setFilter(change) {
+      Object.assign(state.filter, change)
+      document.querySelector(`#${BAR_ID} input`).value = "" // a search covers every channel
+      channelGroups.render()
+    },
+
+    renderSelect(bar, current) {
+      const options = channelGroups.groupOptions()
+      const select = bar.querySelector("select")
+      const signature = JSON.stringify(options)
+      if (select.dataset.sig !== signature) {
+        select.dataset.sig = signature
+        select.replaceChildren(...options.map(({ label, value }) => new Option(label, value)))
+      }
+      if (select.value !== current) select.value = current
+      select.parentElement.hidden = !state.groups.length
+      select.parentElement.toggleAttribute("data-on", current !== "all")
     },
 
     render() {
@@ -506,56 +588,49 @@
         main.prepend(bar)
       }
 
-      const { groups } = state
-      if (state.filter.kind === "group" && !groups.some((g) => g.name === state.filter.name)) {
-        state.filter = { kind: "all", name: null } // renamed or deleted on the settings page
-      }
-      const filters = [{ kind: "all", name: null }]
-      if (groups.length) {
-        filters.push(...groups.map(({ name }) => ({ kind: "group", name })), { kind: "none", name: null })
-      }
-
-      const chips = bar.querySelector(".ytwm-chips")
-      const signature = JSON.stringify(filters)
-      if (chips.dataset.sig !== signature) {
-        chips.dataset.sig = signature
-        const titles = { all: "All", none: "Ungrouped" }
-        chips.replaceChildren(
-          ...filters.map((f) => channelGroups.createChip(f, titles[f.kind] ?? f.name))
-        )
-      }
-      chips.hidden = !groups.length
+      // The chosen group may have been renamed or deleted on the settings page
+      const known = state.groups.length ? channelGroups.groupOptions().map(({ value }) => value) : []
+      if (!known.includes(state.filter.group)) state.filter.group = "all"
 
       const query = bar.querySelector("input").value.trim().toLowerCase()
-      const active = query ? filters[0] : state.filter
+      const active = query ? { status: "all", group: "all" } : state.filter
       const channels = rows.map((row) => ({ row, handle: channelCheck.handleOf(row) }))
+      const handles = channels.map(({ handle }) => handle)
+      channelGroups.renderSelect(bar, active.group)
 
-      filters.forEach((filter, index) => {
-        const chip = chips.children[index]
-        const pressed = String(filter.kind === active.kind && filter.name === active.name)
-        chip.setAttribute("aria-pressed", pressed)
-        const fresh = channels.filter(
-          ({ handle }) => channelGroups.matches(handle, filter) && channelGroups.isNew(handle)
-        ).length
-        const count = chip.querySelector(".ytwm-new")
-        channelGroups.setText(count, String(fresh))
-        count.hidden = !fresh
-        count.title = `${fresh} with a new video`
+      const grouped = handles.filter((handle) => channelGroups.inGroup(handle, active.group))
+      bar.querySelectorAll(".ytwm-chips button").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.status === active.status))
       })
+      const fresh = grouped.filter((handle) => channelCheck.statusOf(handle) === "new").length
+      const count = bar.querySelector(".ytwm-new")
+      channelGroups.setText(count, String(fresh))
+      count.hidden = !fresh
 
       let shown = 0
       for (const { row, handle } of channels) {
         const text = `${channelGroups.nameOf(row)} ${handle ?? ""}`.toLowerCase()
-        const visible = query ? text.includes(query) : channelGroups.matches(handle, active)
+        const visible = query
+          ? text.includes(query)
+          : channelGroups.inGroup(handle, active.group) &&
+            channelGroups.hasStatus(handle, active.status)
         row.toggleAttribute("data-ytwm-hidden", !visible)
         if (visible) shown++
       }
       const empty = bar.querySelector(".ytwm-empty")
       empty.hidden = shown > 0
-      let reason = "This group has no channels yet. Use Edit Groups to add some."
-      if (query) reason = `No channels match "${query}".`
-      else if (active.kind === "none") reason = "Every channel is in a group."
-      channelGroups.setText(empty, shown ? "" : reason)
+      channelGroups.setText(empty, shown ? "" : channelGroups.emptyReason(query, active, grouped))
+    },
+
+    emptyReason(query, { status, group }, grouped) {
+      if (query) return `No channels match "${query}".`
+      if (!grouped.length) {
+        if (group === "none") return "Every channel is in a group."
+        return "This group has no channels yet. Use Edit Groups to add some."
+      }
+      if (state.channels.active || state.channels.queue.length) return "Still checking channels…"
+      if (status === "new") return "No new videos here. You're all caught up."
+      return "No channels here have their newest video marked."
     },
 
     nameOf: (row) => row.querySelector("ytd-channel-name #text")?.textContent.trim() || "",
@@ -794,8 +869,8 @@
       const button = document.createElement("button")
       button.id = BUTTON_ID
       button.className = "ytp-button"
-      button.title = "WatchShelf"
-      button.setAttribute("aria-label", "WatchShelf")
+      button.title = "YouTube Shelf"
+      button.setAttribute("aria-label", "YouTube Shelf")
       // Outlined ring + check, drawn to match YouTube's own "i" button. The check is
       // centred on the ring's centre (18, 18).
       button.innerHTML = `

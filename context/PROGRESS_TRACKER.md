@@ -28,6 +28,8 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## Next steps
 
+**Decide the name first:** the owner wants to explore "YouTube Shelf" instead of WatchShelf. Settle it before renaming the folder or the GitHub repo, so that happens once. To weigh up: YouTube's branding guidelines (written for apps using its API, which this one doesn't) say not to put "YouTube" in an app name, a "TubeShelf" playlist extension already exists, and "YouTube Shelf" itself hasn't been checked for clashes.
+
 **Before any push:** GitHub has two README commits from 2026-12-12 (`63bcc9f` shared README layout, `be9f4b7` header image and badges) that this copy lacks, and `README.md` conflicts. Merge `origin/main`, keep GitHub's layout, and bring in the WatchShelf name, channel groups and settings page text. Check whether `.github/readme-header.webp` shows the old name. Never force-push over them.
 
 Finish the rename to WatchShelf. The in-app name, README and banner are done; the folder and the GitHub repo still have the old name. Walk the owner through this, in order:

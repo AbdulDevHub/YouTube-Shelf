@@ -29,12 +29,10 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## Next steps
 
-**Before any push:** GitHub has two README commits from 2026-12-12 (`63bcc9f` shared README layout, `be9f4b7` header image and badges) that this copy lacks, and `README.md` conflicts. Merge `origin/main`, keep GitHub's layout, and bring in the YouTube Shelf name, channel groups and settings page text. Check whether `.github/readme-header.webp` shows the old name. Never force-push over them.
-
 Finish the rename to YouTube Shelf. The app, docs, banner, local folder and GitHub repo (`AbdulDevHub/YouTube-Shelf`) are done. Left:
 
 1. Confirm the extension is loaded from the renamed folder with all marks and groups. Chrome gives an unpacked extension its ID from its folder path, so a new folder loads with empty storage: export from the old entry, import into the new one, compare counts, and only then remove the old entry (removing it deletes its data). "Start Videos Paused" isn't in the export.
-2. GitHub's README (not merged here yet) still links to the old repo name and to `youtube-watch-marker-extension.zip`; the repo links redirect, but fix them in the merge. Upload the new social preview image.
+2. Upload `assets/og-image.png` as the repo social preview (GitHub Settings > Social preview). The latest release (v1.2.0, `youtube-watch-marker-extension.zip`) predates groups; the README says so. A new release is up to the owner.
 3. Known and accepted: YouTube's branding guidelines say not to put "YouTube" in an app name, which could matter for a Chrome Web Store listing.
 
 Other:
@@ -42,6 +40,8 @@ Other:
 - Verify an ad ending doesn't auto-mark.
 
 ## Session log
+
+- 2026-12-20 (late): Merged GitHub's README layout (header image, badges) with this copy's text, remade `.github/readme-header.webp` with the new name, pushed to `AbdulDevHub/YouTube-Shelf`.
 
 - 2026-12-20 (night): Owner chose the name YouTube Shelf; replaced WatchShelf in the app, README, banner and settings screenshot. Group chips on /feed/channels became a dropdown, next to new status chips based on each channel's newest video. A Watching chip and pill were tried and dropped the same day (the history page covers it). The page opens on New Videos, and picking a group shows the whole group. The new-video check now reuses answers for 1 hour instead of 24 (a settings option for it was tried and dropped: too much space). Tested with the real extension in Chromium on a stand-in page (statuses, status plus group, live updates, deleted group, keyboard, phone width); on the owner's live page only the bar's look was previewed.
 

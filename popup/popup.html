@@ -28,7 +28,15 @@
     </button>
     <ul id="saved" class="saved" hidden></ul>
 
-    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    <label id="startPausedRow" class="setting">
+      <span>
+        <span class="setting-name">Start Videos Paused</span>
+        <span class="setting-hint">Opened videos wait for you to press play</span>
+      </span>
+      <input id="startPaused" type="checkbox" role="switch">
+    </label>
+
+    <p id="msg"class="msg" role="status" aria-live="polite"></p>
 
     <footer>
       <button id="export" type="button" class="link"><span data-icon="export"></span>Export</button>

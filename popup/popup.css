@@ -163,6 +163,48 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 .saved .none { color: var(--muted); font-size: 13px; padding: 8px 4px; }
 
+/* Settings: a row with a switch */
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.setting > span { display: grid; gap: 2px; }
+.setting-name { font-weight: 500; }
+.setting-hint { color: var(--muted); font-size: 12px; }
+.setting input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--btn-hover);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.setting input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+.setting input:checked { background: var(--focus); }
+.setting input:checked::after { transform: translateX(16px); }
+.setting input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* Export / import */
 footer {
   display: flex;

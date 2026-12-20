@@ -31,7 +31,8 @@ YouTube doesn't tell you which of a channel's videos you've already seen, especi
 - **Import / Export:** Backup or transfer your saved history as a JSON file across browsers or devices.
 - **In-Player Menu:** A check icon in the player's top-right opens a quick menu; it opens automatically when a video ends.
 - **Green Check:** The player's check icon turns light green when the video is marked watched, so you can tell without opening the menu.
-- **Auto-Mark on End:** A video that plays to the end is marked watched (replacing a saved timestamp). The menu stays open so you can clear it.
+- **Start Videos Paused:** A popup switch (on by default) that stops opened videos from playing on their own, so a video waits for you after you open it and step away. Ads still play.
+- **Auto-Mark on End:** A video that plays or is skipped to the end is marked watched (replacing a saved timestamp). The menu stays open so you can clear it.
 - **New-Video Badges:** On `/feed/channels`, each channel shows a purple `● New video` pill or a muted `✓ Up to date`, based on whether its latest video is marked. Results are cached for 24 hours.
 - **Saved Timestamps on History:** `/feed/history` shows your saved timestamps as a grid of video cards (thumbnail, title, resume time); click one to resume, or use the trash icon to remove it.
 - **Clean UI:** Contextual popup interface that dynamically updates based on whether you're viewing a video or browsing a channel.

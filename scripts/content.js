@@ -6,13 +6,15 @@
 
   // ----------------------------- GLOBAL VARIABLES -----------------------------
   const { PREFIX, label, describe, ACTIONS, icon, fmt, loadAll, readPlayerTime, applyAction } = YTWM
-  const { savedTimestamps, loadTitle } = YTWM
+  const { savedTimestamps, loadTitle, SETTINGS, loadSetting } = YTWM
 
   const preferences = {
     scanDelayMs: 100, // debounce between DOM changes and a re-scan
     flashMs: 1800, // how long a confirmation stays in the menu status line
     channelCacheMs: 24 * 60 * 60 * 1000, // how long a channel's latest video id is reused
     channelConcurrency: 3, // simultaneous /videos page fetches on the channels feed
+    resumeWindowMs: 2 * 60 * 1000, // how long a clicked card's resume waits (covers pre-roll ads)
+    resumeMaxSeeks: 3, // seek attempts before giving up, in case YouTube resets the time
   }
 
   const state = {
@@ -22,6 +24,10 @@
     menu: null, // { el, id, status, flash, flashTimer } while the player menu is open
     marking: new Set(), // video ids with an auto-mark save in flight
     titles: new Map(), // videoId -> title, for the history panel
+    resume: null, // { id, t, until, seeks } after clicking a timestamped card on /videos
+    endWatch: { player: null, observer: null }, // watches #movie_player for .ended-mode
+    startPaused: SETTINGS.startPaused.fallback, // popup toggle: opened videos don't autoplay
+    holdPause: null, // id of the just-opened video to pause once it starts playing
     channels: {
       latest: new Map(), // "@handle" -> id of the channel's newest video
       requested: new Set(), // handles already queued during this visit to /feed/channels
@@ -173,6 +179,14 @@
     isHistoryFeed: () => location.pathname === "/feed/history",
 
     currentVideoId: () => new URLSearchParams(location.search).get("v"),
+
+    // The watch page's player, never an inline preview
+    mainPlayer: () => document.querySelector("ytd-watch-flexy #movie_player"),
+
+    // True once the watch page has switched to this video (the URL changes first)
+    pageShows: (id) => document.querySelector("ytd-watch-flexy")?.getAttribute("video-id") === id,
+
+    adShowing: () => !!document.querySelector("#movie_player.ad-showing"),
   }
 
   // ----------------------------- SAVED MARKS -----------------------------
@@ -582,6 +596,7 @@
       playerMenu.injectStyles()
       playerMenu.injectButton()
       playerMenu.paintButton()
+      autoMark.watchPlayer()
 
       const onChannelsFeed = utils.isChannelsFeed()
       if (onChannelsFeed) channelCheck.scan()
@@ -606,44 +621,110 @@
     },
   }
 
-  // ----------------------------- EVENT HANDLERS -----------------------------
-  const eventHandlers = {
-    handleDocumentClick: (e) => {
-      if (!state.menu) return
-      if (!state.menu.el.contains(e.target) && !e.target.closest(`#${BUTTON_ID}`)) {
-        playerMenu.close()
+  // ----------------------------- RESUME ON CLICK -----------------------------
+  // YouTube's in-page navigation reads the card's own data, not the &t= that badges.resumeLinks
+  // puts in its href (that only helps new tabs). So a plain left-click is remembered here and the
+  // watch page's player is seeked once it shows that video.
+  const resume = {
+    remember(e) {
+      if (e.button !== 0 || e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return
+      const link = e.target.closest?.("a[data-ytwm-resume]")
+      if (!link) return
+      try {
+        const url = new URL(link.href)
+        const id = url.searchParams.get("v")
+        const t = parseInt(url.searchParams.get("t"), 10)
+        if (!id || !(t > 0)) return
+        state.resume = { id, t, until: Date.now() + preferences.resumeWindowMs, seeks: 0 }
+      } catch {
+        // malformed href: let YouTube handle the click as usual
       }
     },
 
-    handleKeydown: (e) => {
-      if (e.key === "Escape") playerMenu.close()
-    },
-
-    // Live updates when a mark changes (popup, import, player menu, or another tab)
-    handleStorageChange: (changes, area) => {
-      if (area !== "local") return
-      for (const [key, { newValue }] of Object.entries(changes)) {
-        if (!key.startsWith(PREFIX)) continue
-        savedMarks.update(key.slice(PREFIX.length), newValue)
+    // Runs on the player's media events until the video sits at the saved time
+    apply(video) {
+      const pending = state.resume
+      if (!pending) return
+      if (Date.now() > pending.until || pending.seeks >= preferences.resumeMaxSeeks) {
+        state.resume = null
+        return
       }
-      playerMenu.paint()
-      scanner.schedule()
-    },
+      if (!location.pathname.startsWith("/watch") || utils.currentVideoId() !== pending.id) return
+      if (video !== utils.mainPlayer()?.querySelector("video")) return
+      if (!utils.pageShows(pending.id) || utils.adShowing() || video.readyState < 1) return
 
-    // When the video finishes, mark it watched and open the menu (YouTube hides the player
-    // controls then), so the mark can still be cleared. Saved timestamps are overwritten.
-    // "ended" doesn't bubble, so this is registered in the capture phase.
-    handleVideoEnded: async (e) => {
-      if (!(e.target instanceof HTMLVideoElement)) return
-      if (!location.pathname.startsWith("/watch")) return
-      if (!e.target.closest("#movie_player")) return // not the main player (e.g. a preview)
-      if (document.querySelector("#movie_player.ad-showing")) return // ads fire "ended" too
+      if (Math.abs(video.currentTime - pending.t) <= 3) {
+        if (pending.seeks) state.resume = null // landed (and YouTube didn't reset it)
+        else pending.seeks = 1 // started there already; confirm on the next event
+        return
+      }
+      pending.seeks += 1
+      video.currentTime = pending.t
+    },
+  }
+
+  // ----------------------------- START PAUSED -----------------------------
+  // With the popup toggle on, a video that's opened is paused as soon as it starts, so it waits
+  // until you're back. Pre-roll ads are left to play. Any click or key press cancels the hold, so
+  // pressing play yourself (e.g. when the browser blocked autoplay) is never undone.
+  const startPaused = {
+    arm() {
       const id = utils.currentVideoId()
-      if (!id) return
+      const onWatch = location.pathname.startsWith("/watch")
+      state.holdPause = state.startPaused && onWatch && id ? id : null
+    },
+
+    cancel() {
+      state.holdPause = null
+    },
+
+    // Runs on the player's media events while a hold is armed
+    apply(video) {
+      const id = state.holdPause
+      if (!location.pathname.startsWith("/watch") || utils.currentVideoId() !== id) {
+        state.holdPause = null
+        return
+      }
+      if (video !== utils.mainPlayer()?.querySelector("video")) return
+      if (!utils.pageShows(id) || utils.adShowing() || video.paused) return
+      video.pause()
+      state.holdPause = null
+    },
+  }
+
+  // ----------------------------- AUTO-MARK ON END -----------------------------
+  // Seeking to the very end makes YouTube show its end screen (.ended-mode) without the <video>
+  // ever firing "ended", so the player's class is watched as well as the event.
+  const autoMark = {
+    watchPlayer() {
+      const player = utils.mainPlayer()
+      const watch = state.endWatch
+      if (player === watch.player) return
+      watch.observer?.disconnect()
+      watch.player = player
+      if (!player) return
+      watch.observer = new MutationObserver((records) => {
+        const was = records[0].oldValue?.split(" ").includes("ended-mode")
+        if (!was && player.classList.contains("ended-mode")) autoMark.onEnd()
+      })
+      watch.observer.observe(player, {
+        attributes: true,
+        attributeFilter: ["class"],
+        attributeOldValue: true,
+      })
+    },
+
+    // Mark the video watched and open the menu (YouTube hides the player controls on end), so the
+    // mark can still be cleared. Saved timestamps are overwritten.
+    async onEnd() {
+      if (!location.pathname.startsWith("/watch")) return
+      if (utils.adShowing()) return // ads fire "ended" too
+      const id = utils.currentVideoId()
+      if (!id || !utils.pageShows(id)) return // mid-navigation: the old video is still showing
 
       let autoMarked = false
       if (state.marks.get(id)?.s !== "w" && !state.marking.has(id)) {
-        state.marking.add(id) // a repeated "ended" must not re-run while the save is pending
+        state.marking.add(id) // a repeated end signal must not re-run while the save is pending
         const result = await applyAction("w", id, async () => ({})).finally(() => {
           state.marking.delete(id)
         })
@@ -662,9 +743,60 @@
         playerMenu.paint()
       }
     },
+  }
+
+  // ----------------------------- EVENT HANDLERS -----------------------------
+  const eventHandlers = {
+    handleDocumentClick: (e) => {
+      if (!state.menu) return
+      if (!state.menu.el.contains(e.target) && !e.target.closest(`#${BUTTON_ID}`)) {
+        playerMenu.close()
+      }
+    },
+
+    handleKeydown: (e) => {
+      if (e.key === "Escape") playerMenu.close()
+    },
+
+    // Live updates when a mark changes (popup, import, player menu, or another tab)
+    handleStorageChange: (changes, area) => {
+      if (area !== "local") return
+      const toggle = changes[SETTINGS.startPaused.key]
+      if (toggle) state.startPaused = toggle.newValue ?? SETTINGS.startPaused.fallback
+      for (const [key, { newValue }] of Object.entries(changes)) {
+        if (!key.startsWith(PREFIX)) continue
+        savedMarks.update(key.slice(PREFIX.length), newValue)
+      }
+      playerMenu.paint()
+      scanner.schedule()
+    },
+
+    handleClickCapture: (e) => resume.remember(e),
+
+    // Media events don't bubble, so these are registered in the capture phase.
+    handleVideoEnded: (e) => {
+      if (!(e.target instanceof HTMLVideoElement)) return
+      if (!e.target.closest("#movie_player")) return // not the main player (e.g. a preview)
+      autoMark.onEnd()
+    },
+
+    handleVideoProgress: (e) => {
+      if (!(e.target instanceof HTMLVideoElement)) return
+      if (state.resume) resume.apply(e.target)
+      if (state.holdPause) startPaused.apply(e.target)
+    },
+
+    handleUserInput: () => {
+      if (state.holdPause) startPaused.cancel()
+    },
 
     handleNavigation: () => {
       playerMenu.close()
+      startPaused.arm()
+      const pending = state.resume
+      if (pending && location.pathname.startsWith("/watch")) {
+        if (utils.currentVideoId() !== pending.id) state.resume = null // went somewhere else
+      }
       scanner.schedule()
     },
   }
@@ -682,7 +814,13 @@
     document.addEventListener("click", eventHandlers.handleDocumentClick)
     document.addEventListener("keydown", eventHandlers.handleKeydown)
     document.addEventListener("yt-navigate-finish", eventHandlers.handleNavigation)
+    document.addEventListener("click", eventHandlers.handleClickCapture, true)
     document.addEventListener("ended", eventHandlers.handleVideoEnded, true)
+    for (const type of ["loadedmetadata", "canplay", "playing", "timeupdate"]) {
+      document.addEventListener(type, eventHandlers.handleVideoProgress, true)
+    }
+    document.addEventListener("pointerdown", eventHandlers.handleUserInput, true)
+    document.addEventListener("keydown", eventHandlers.handleUserInput, true)
 
     // ============= STORAGE EVENTS =============
     chrome.storage.onChanged.addListener(eventHandlers.handleStorageChange)
@@ -696,6 +834,10 @@
   function initialize() {
     initializeEventListeners()
     initializeMarks()
+    loadSetting("startPaused").then((on) => {
+      state.startPaused = on
+      startPaused.arm() // a watch page opened directly (new tab, reload) gets held too
+    })
   }
 
   initialize()

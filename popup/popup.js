@@ -26,6 +26,8 @@
     savedLabel: document.querySelector("#savedLabel"),
     savedCount: document.querySelector("#savedCount"),
     savedList: document.querySelector("#saved"),
+    startPausedRow: document.querySelector("#startPausedRow"),
+    startPaused: document.querySelector("#startPaused"),
   }
 
   // ----------------------------- UTILITIES -----------------------------
@@ -152,6 +154,18 @@
     },
   }
 
+  // ----------------------------- SETTINGS -----------------------------
+  // The content script listens for storage changes, so open tabs pick the toggle up right away.
+  const settings = {
+    async load() {
+      elements.startPaused.checked = await YTWM.loadSetting("startPaused")
+    },
+
+    save() {
+      YTWM.saveSetting("startPaused", elements.startPaused.checked)
+    },
+  }
+
   // ----------------------------- EXPORT / IMPORT -----------------------------
   const backup = {
     async exportMarks() {
@@ -208,10 +222,12 @@
 
   async function initializePopup() {
     saved.refreshCount()
+    settings.load()
     if (state.isTabMode) {
       document.body.classList.add("tab")
       elements.markSection.hidden = true
       elements.toggleSaved.hidden = true
+      elements.startPausedRow.hidden = true
       ui.say("Choose a JSON file from a previous export. Imported marks overwrite matching videos.")
       return
     }
@@ -234,6 +250,9 @@
     elements.exportButton.addEventListener("click", backup.exportMarks)
     elements.importButton.addEventListener("click", backup.startImport)
     elements.fileInput.addEventListener("change", backup.handleFile)
+
+    // ============= SETTINGS EVENTS =============
+    elements.startPaused.addEventListener("change", settings.save)
   }
 
   function initialize() {

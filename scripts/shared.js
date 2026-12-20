@@ -8,6 +8,11 @@
   // ----------------------------- GLOBAL VARIABLES -----------------------------
   const PREFIX = "v:"
 
+  // Toggles in the popup, stored as "setting:<name>" -> boolean (not part of export/import)
+  const SETTINGS = {
+    startPaused: { key: "setting:startPaused", fallback: true }, // opened videos don't autoplay
+  }
+
   // Rendered by both the popup and the player menu
   const ACTIONS = [
     { id: "w", label: "Mark As Watched", icon: "check" },
@@ -86,6 +91,16 @@
       return chrome.storage.local.remove(utils.keyOf(id))
     },
 
+    async loadSetting(name) {
+      const { key, fallback } = SETTINGS[name]
+      const value = (await chrome.storage.local.get(key))[key]
+      return typeof value === "boolean" ? value : fallback
+    },
+
+    saveSetting(name, value) {
+      return chrome.storage.local.set({ [SETTINGS[name].key]: Boolean(value) })
+    },
+
     // Saved timestamps as [id, mark] pairs, newest first
     savedTimestamps(marks) {
       return [...marks]
@@ -154,6 +169,7 @@
   // ----------------------------- EXPORTS -----------------------------
   globalThis.YTWM = {
     PREFIX,
+    SETTINGS,
     ACTIONS,
     keyOf: utils.keyOf,
     fmt: utils.formatTime,
@@ -164,6 +180,8 @@
     loadAll: storage.loadAll,
     saveMark: storage.saveMark,
     removeMark: storage.removeMark,
+    loadSetting: storage.loadSetting,
+    saveSetting: storage.saveSetting,
     savedTimestamps: storage.savedTimestamps,
     loadTitle: storage.loadTitle,
     readPlayerTime,

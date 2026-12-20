@@ -10,7 +10,7 @@ them into the "Earlier history" paragraph instead of deleting them.
 - Mark watched / save timestamp / clear, from the popup and from an in-player menu (button in the player's top-right).
 - Badges ("✓ Marked Watched", "⏱ Watched Till m:ss") on channel /videos tabs.
 - Popup has a collapsible saved-timestamps list with count and video titles; import/export as JSON.
-- When a video ends, it is auto-marked watched (overwriting a saved timestamp), the player menu opens automatically and the player button stays visible and correctly placed.
+- When a video ends (or is skipped to the end), it is auto-marked watched (overwriting a saved timestamp), the player menu opens automatically and the player button stays visible and correctly placed.
 - `/feed/channels` shows "● New video" / "✓ Up to date" per channel, from each channel's latest video (cached 24h).
 - The player button turns light green while the current video is marked watched.
 - Clicking a timestamped video on a /videos tab resumes at the saved time (links get `&t=Ns`).
@@ -20,6 +20,8 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## In progress
 
+- Owner to test "Start Videos Paused" (popup switch, on by default): opened videos pause once they start, ads still play.
+
 - Owner to upload `assets/og-image.png` as the repo social preview (GitHub Settings > Social preview; no API for it) and to try the resume-on-click in a browser.
 - Owner to reload the extension and confirm the green player icon (not yet seen in a browser).
 
@@ -28,6 +30,10 @@ them into the "Earlier history" paragraph instead of deleting them.
 - Verify an ad ending doesn't auto-mark.
 
 ## Session log
+
+- 2026-11-20 (later): Owner confirmed both fixes below work. Added the "Start Videos Paused" popup switch (`setting:startPaused`, default on) and `startPaused` in `content.js`; syntax-checked only, owner testing it.
+
+- 2026-11-20: Two fixes in `content.js`. (1) Skipping to the end now auto-marks: YouTube sets `.ended-mode` without the `<video>` firing `ended` (seen live: End key left `video.ended` false at 5.8 s of 19 s), so `autoMark` also watches the player's class. (2) Left-clicking a timestamped card on /videos now resumes: YouTube's in-page navigation drops the `&t=` (seen live), so `resume` seeks the player after it opens. Both checked by running the same logic in a live YouTube tab; owner to reload and confirm with the real extension.
 
 - 2026-11-06 (later): Saved-timestamps panel on /feed/history (`historyPanel` in `content.js`), so the list is reachable with the extension unpinned. Title fetch and list sorting moved to `shared.js` for reuse by the popup. First placed in the right sidebar; the owner wanted it in the empty main column (they keep watch history off), so it is now a card grid there and YouTube's "no videos" message is hidden. Checked in the owner's Chrome with 4 saved videos; remove button not clicked. Added `screenshots/Watch History.png` to the README.
 

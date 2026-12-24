@@ -43,6 +43,8 @@ Other:
 
 ## Session log
 
+- 2026-12-24 (later): `/feed/channels` shows all of last visit's results at once, then refreshes the outdated ones in the background (before, each saved result waited in the fetch queue). Tested in Chromium on a stand-in page with slow fetches.
+
 - 2026-12-24: Added excluded channels (`excluded` storage key, Exclude button and Excluded view on the settings page, Excluded in the channels page dropdown, included in export/import). Tested with the real extension in Chromium on a stand-in channels page: live updates, counts, group plus status, search, export/import, phone width.
 
 - 2026-12-20 (late): Merged GitHub's README layout (header image, badges) with this copy's text, remade `.github/readme-header.webp` with the new name, pushed to `AbdulDevHub/YouTube-Shelf`, and published release v1.4.0.

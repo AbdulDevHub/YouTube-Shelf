@@ -34,7 +34,7 @@ Keywords: YouTube watched videos, YouTube watch history tracker, resume YouTube 
 - **Green Check:** The player's check icon turns light green when the video is marked watched, so you can tell without opening the menu.
 - **Start Videos Paused:** A settings switch (on by default) that stops opened videos from playing on their own, so a video waits for you after you open it and step away. Ads still play.
 - **Auto-Mark on End:** A video that plays or is skipped to the end is marked watched (replacing a saved timestamp). The menu stays open so you can clear it.
-- **New-Video Badges:** On `/feed/channels`, each channel shows a purple `● New video` pill, or a muted `✓ Up to date` once its latest video is marked watched or has a saved timestamp. Results are reused for an hour.
+- **New-Video Badges:** On `/feed/channels`, each channel shows a purple `● New video` pill, or a muted `✓ Up to date` once its latest video is marked watched or has a saved timestamp. Results from your last visit show right away, and any older than an hour are rechecked in the background.
 - **Saved Timestamps on History:** `/feed/history` shows your saved timestamps as a grid of video cards (thumbnail, title, resume time); click one to resume, or use the trash icon to remove it.
 
 ---

@@ -22,6 +22,7 @@
 
   const state = {
     marks: new Map(), // videoId -> mark
+    loaded: null, // promise: marks, groups and excluded channels have been read from storage
     scanTimer: null,
     hasBadges: false, // true if badges were injected and need cleanup when leaving their page
     menu: null, // { el, id, status, flash, flashTimer } while the player menu is open
@@ -382,8 +383,8 @@
 
   // ----------------------------- CHANNEL CHECK -----------------------------
   // On /feed/channels, tags each subscribed channel as "New video" when its newest video has no
-  // mark. The newest video comes from the channel's /videos page. The cached answer shows at once,
-// and is fetched again once it's older than preferences.channelCacheMs.
+  // mark. The newest video comes from the channel's /videos page. Last visit's answers all show at
+  // once, and those older than preferences.channelCacheMs are then fetched again.
   const channelCheck = {
     handleOf(row) {
       const href = row.querySelector("a#main-link")?.getAttribute("href") || ""
@@ -407,17 +408,30 @@
       }
     },
 
-    async latestFor(handle) {
-      const key = LATEST_PREFIX + handle
-      const cached = (await chrome.storage.local.get(key))[key]
-      if (cached?.id) {
-        state.channels.latest.set(handle, cached.id) // shown while a newer answer is fetched
-        scanner.schedule()
+    // Shows every saved answer in one go, then queues a fetch for the missing and outdated ones
+    async request(handles) {
+      const channels = state.channels
+      const [stored] = await Promise.all([
+        chrome.storage.local.get(handles.map((handle) => LATEST_PREFIX + handle)),
+        state.loaded, // without marks and exclusions, saved answers would flash as new
+      ])
+      for (const handle of handles) {
+        if (!channels.requested.has(handle)) continue // left the page meanwhile
+        const cached = stored[LATEST_PREFIX + handle]
+        if (cached?.id) channels.latest.set(handle, cached.id)
+        const fresh = cached?.id && Date.now() - cached.at < preferences.channelCacheMs
+        if (!fresh && !channels.queue.includes(handle)) channels.queue.push(handle)
       }
-      if (cached && Date.now() - cached.at < preferences.channelCacheMs) return cached.id
+      channelCheck.pump()
+      scanner.schedule()
+    },
+
+    // A failed fetch returns null, which leaves the saved answer in place
+    async refresh(handle) {
       const id = await channelCheck.fetchLatest(handle)
-      if (id) await chrome.storage.local.set({ [key]: { id, at: Date.now() } })
-      return id ?? cached?.id ?? null
+      if (!id) return
+      state.channels.latest.set(handle, id)
+      await chrome.storage.local.set({ [LATEST_PREFIX + handle]: { id, at: Date.now() } })
     },
 
     pump() {
@@ -425,14 +439,11 @@
       while (channels.active < preferences.channelConcurrency && channels.queue.length) {
         const handle = channels.queue.shift()
         channels.active++
-        channelCheck
-          .latestFor(handle)
-          .then((id) => id && channels.latest.set(handle, id))
-          .finally(() => {
-            channels.active--
-            scanner.schedule()
-            channelCheck.pump()
-          })
+        channelCheck.refresh(handle).finally(() => {
+          channels.active--
+          scanner.schedule()
+          channelCheck.pump()
+        })
       }
     },
 
@@ -469,16 +480,17 @@
     },
 
     scan() {
+      const added = []
       document.querySelectorAll(SELECTORS.channelRow).forEach((row) => {
         const handle = channelCheck.handleOf(row)
         if (!handle) return
         if (!state.channels.requested.has(handle)) {
           state.channels.requested.add(handle)
-          state.channels.queue.push(handle)
-          channelCheck.pump()
+          added.push(handle)
         }
         channelCheck.render(row, handle)
       })
+      if (added.length) channelCheck.request(added)
     },
   }
 
@@ -1135,6 +1147,13 @@
     scanner.schedule()
   }
 
+  async function initializeGroups() {
+    const [list, excluded] = await Promise.all([groupStore.load(), groupStore.loadExcluded()])
+    state.groups = list
+    state.excluded = new Set(excluded)
+    scanner.schedule()
+  }
+
   function initializeEventListeners() {
     // ============= DOCUMENT EVENTS =============
     document.addEventListener("click", eventHandlers.handleDocumentClick)
@@ -1158,13 +1177,8 @@
   }
 
   function initialize() {
+    state.loaded = Promise.all([initializeMarks(), initializeGroups()])
     initializeEventListeners()
-    initializeMarks()
-    Promise.all([groupStore.load(), groupStore.loadExcluded()]).then(([list, excluded]) => {
-      state.groups = list
-      state.excluded = new Set(excluded)
-      scanner.schedule()
-    })
     loadSetting("startPaused").then((on) => {
       state.startPaused = on
       startPaused.arm() // a watch page opened directly (new tab, reload) gets held too

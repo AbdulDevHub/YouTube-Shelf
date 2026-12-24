@@ -4,6 +4,7 @@
 //   { s: "t", t, at }       saved timestamp (whole seconds)
 // Channel groups and the subscriptions they are picked from live under
 //   "groups"                [{ name, handles: ["@handle"] }] in display order
+//   "excluded"              ["@handle"] kept out of New Videos, whatever group they are in
 //   "channels"              [{ handle, name, avatar }] saved by visits to /feed/channels
 ;(() => {
   "use strict"
@@ -11,6 +12,7 @@
   // ----------------------------- GLOBAL VARIABLES -----------------------------
   const PREFIX = "v:"
   const GROUPS_KEY = "groups"
+  const EXCLUDED_KEY = "excluded"
   const CHANNELS_KEY = "channels"
   const GROUP_NAME_MAX = 40
 
@@ -138,6 +140,8 @@
 
     sameName: (a, b) => a.toLowerCase() === b.toLowerCase(),
 
+    isHandle: (handle) => typeof handle === "string" && /^@[^/?#\s]+$/.test(handle),
+
     // Valid groups only: named, names unique, and each channel in one group (the first one wins)
     normalize(raw) {
       const seen = new Set()
@@ -148,7 +152,7 @@
         let group = result.find((other) => groups.sameName(other.name, name))
         if (!group) result.push((group = { name, handles: [] }))
         for (const handle of Array.isArray(item.handles) ? item.handles : []) {
-          if (typeof handle !== "string" || !/^@[^/?#\s]+$/.test(handle) || seen.has(handle)) continue
+          if (!groups.isHandle(handle) || seen.has(handle)) continue
           seen.add(handle)
           group.handles.push(handle)
         }
@@ -183,6 +187,20 @@
 
     save(list) {
       return chrome.storage.local.set({ [GROUPS_KEY]: groups.normalize(list) })
+    },
+
+    // Excluded channels are a separate list, so they also keep their place in a normal group
+    normalizeExcluded: (raw) => [
+      ...new Set((Array.isArray(raw) ? raw : []).filter(groups.isHandle)),
+    ],
+
+    async loadExcluded() {
+      const stored = await chrome.storage.local.get(EXCLUDED_KEY)
+      return groups.normalizeExcluded(stored[EXCLUDED_KEY])
+    },
+
+    saveExcluded(handles) {
+      return chrome.storage.local.set({ [EXCLUDED_KEY]: groups.normalizeExcluded(handles) })
     },
 
     async loadChannels() {
@@ -235,6 +253,7 @@
   globalThis.YTWM = {
     PREFIX,
     GROUPS_KEY,
+    EXCLUDED_KEY,
     CHANNELS_KEY,
     SETTINGS,
     ACTIONS,

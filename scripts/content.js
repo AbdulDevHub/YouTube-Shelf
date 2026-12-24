@@ -7,7 +7,8 @@
 
   // ----------------------------- GLOBAL VARIABLES -----------------------------
   const { PREFIX, label, describe, ACTIONS, icon, fmt, loadAll, readPlayerTime, applyAction } = YTWM
-  const { savedTimestamps, loadTitle, SETTINGS, loadSetting, GROUPS_KEY, groups: groupStore } = YTWM
+  const { savedTimestamps, loadTitle, SETTINGS, loadSetting } = YTWM
+  const { GROUPS_KEY, EXCLUDED_KEY, groups: groupStore } = YTWM
 
   const preferences = {
     scanDelayMs: 100, // debounce between DOM changes and a re-scan
@@ -37,6 +38,7 @@
       active: 0,
     },
     groups: [], // [{ name, handles }] from the settings page
+    excluded: new Set(), // handles kept out of New Videos, also from the settings page
     filter: { status: "new", group: "all" }, // see CHANNEL_FILTERS and channelGroups.groupOptions
     channelSave: { signature: null, timer: null }, // pending save of the list for the settings page
   }
@@ -490,15 +492,22 @@
       { value: "all", label: "All Groups" },
       ...state.groups.map(({ name }) => ({ value: "g:" + name, label: name })),
       { value: "none", label: "Ungrouped" },
+      ...(state.excluded.size ? [{ value: "excluded", label: "Excluded" }] : []),
     ],
 
     inGroup(handle, value) {
       if (value === "all") return true
+      if (value === "excluded") return state.excluded.has(handle)
       const group = state.groups.find(({ handles }) => handles.includes(handle))
       return value === "none" ? !group : !!group && value === "g:" + group.name
     },
 
-    hasStatus: (handle, status) => status === "all" || channelCheck.statusOf(handle) === status,
+    // New Videos leaves excluded channels out, unless the Excluded group itself is picked
+    hasStatus(handle, { status, group }) {
+      if (status === "all") return true
+      if (status === "new" && group !== "excluded" && state.excluded.has(handle)) return false
+      return channelCheck.statusOf(handle) === status
+    },
 
     // Touch the DOM only on a real change, or the scanner's observer would re-run forever
     setText(el, text) {
@@ -573,7 +582,7 @@
         select.replaceChildren(...options.map(({ label, value }) => new Option(label, value)))
       }
       if (select.value !== current) select.value = current
-      select.parentElement.hidden = !state.groups.length
+      select.parentElement.hidden = !state.groups.length && !state.excluded.size
       select.parentElement.toggleAttribute("data-on", current !== "all")
     },
 
@@ -589,7 +598,8 @@
       }
 
       // The chosen group may have been renamed or deleted on the settings page
-      const known = state.groups.length ? channelGroups.groupOptions().map(({ value }) => value) : []
+      const hasGroups = state.groups.length || state.excluded.size
+      const known = hasGroups ? channelGroups.groupOptions().map(({ value }) => value) : []
       if (!known.includes(state.filter.group)) state.filter.group = "all"
 
       const query = bar.querySelector("input").value.trim().toLowerCase()
@@ -602,7 +612,8 @@
       bar.querySelectorAll(".ytwm-chips button").forEach((chip) => {
         chip.setAttribute("aria-pressed", String(chip.dataset.status === active.status))
       })
-      const fresh = grouped.filter((handle) => channelCheck.statusOf(handle) === "new").length
+      const newInGroup = { status: "new", group: active.group }
+      const fresh = grouped.filter((handle) => channelGroups.hasStatus(handle, newInGroup)).length
       const count = bar.querySelector(".ytwm-new")
       channelGroups.setText(count, String(fresh))
       count.hidden = !fresh
@@ -613,7 +624,7 @@
         const visible = query
           ? text.includes(query)
           : channelGroups.inGroup(handle, active.group) &&
-            channelGroups.hasStatus(handle, active.status)
+            channelGroups.hasStatus(handle, active)
         row.toggleAttribute("data-ytwm-hidden", !visible)
         if (visible) shown++
       }
@@ -629,7 +640,11 @@
         return "This group has no channels yet. Use Edit Groups to add some."
       }
       if (state.channels.active || state.channels.queue.length) return "Still checking channels…"
-      if (status === "new") return "No new videos here. You're all caught up."
+      if (status === "new") {
+        const held = grouped.some((handle) => channelCheck.statusOf(handle) === "new")
+        if (held) return "No new videos here, apart from channels you excluded."
+        return "No new videos here. You're all caught up."
+      }
       return "No channels here have their newest video marked."
     },
 
@@ -1071,6 +1086,9 @@
       const toggle = changes[SETTINGS.startPaused.key]
       if (toggle) state.startPaused = toggle.newValue ?? SETTINGS.startPaused.fallback
       if (changes[GROUPS_KEY]) state.groups = groupStore.normalize(changes[GROUPS_KEY].newValue)
+      if (changes[EXCLUDED_KEY]) {
+        state.excluded = new Set(groupStore.normalizeExcluded(changes[EXCLUDED_KEY].newValue))
+      }
       for (const [key, { newValue }] of Object.entries(changes)) {
         if (!key.startsWith(PREFIX)) continue
         savedMarks.update(key.slice(PREFIX.length), newValue)
@@ -1142,8 +1160,9 @@
   function initialize() {
     initializeEventListeners()
     initializeMarks()
-    groupStore.load().then((list) => {
+    Promise.all([groupStore.load(), groupStore.loadExcluded()]).then(([list, excluded]) => {
       state.groups = list
+      state.excluded = new Set(excluded)
       scanner.schedule()
     })
     loadSetting("startPaused").then((on) => {

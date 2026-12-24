@@ -227,6 +227,7 @@ input[type="checkbox"]:not([role]) { width: 18px; height: 18px; margin: 0; flex:
 /* ----------------------------- CHANNELS ----------------------------- */
 .toolbar { position: sticky; top: 0; z-index: 1; padding-bottom: 8px; background: var(--bg); }
 .channels-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 80px; padding-top: 16px; }
+.view-hint { margin: -12px 0 12px; }
 .tools { display: flex; gap: 4px; }
 .rename { display: flex; flex: 1; gap: 8px; max-width: 520px; }
 .rename input { flex: 1; }

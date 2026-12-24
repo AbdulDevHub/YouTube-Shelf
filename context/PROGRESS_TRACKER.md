@@ -11,6 +11,7 @@ them into the "Earlier history" paragraph instead of deleting them.
 - Badges ("✓ Marked Watched", "⏱ Watched Till m:ss") on channel /videos tabs.
 - Settings page (toolbar icon): channel groups, Start Videos Paused, saved timestamps, import/export as JSON. The popup is gone.
 - `/feed/channels` has status chips (All, New Videos with a count, Watched), a styled group dropdown, a search box and compact rows.
+- Excluded channels (settings page) never show or count under New Videos, but keep their normal group.
 - When a video ends (or is skipped to the end), it is auto-marked watched (overwriting a saved timestamp), the player menu opens automatically and the player button stays visible and correctly placed.
 - `/feed/channels` shows "● New video" / "✓ Up to date" per channel, from each channel's latest video, rechecked once the last check is over an hour old.
 - The player button turns light green while the current video is marked watched.
@@ -21,6 +22,7 @@ them into the "Earlier history" paragraph instead of deleting them.
 
 ## In progress
 
+- Owner to reload the extension and pick the channels to exclude (added 2026-12-24, not yet released).
 - Owner reloaded the extension; the new channels page filters run on their live page (checked 2026-12-20, and `screenshots/Subscribtion Feed.png` retaken from it).
 - The owner may ask for more changes to the settings page or channels page.
 - Owner to test "Start Videos Paused" (now on the settings page, on by default): opened videos pause once they start, ads still play.
@@ -40,6 +42,8 @@ Other:
 - Verify an ad ending doesn't auto-mark.
 
 ## Session log
+
+- 2026-12-24: Added excluded channels (`excluded` storage key, Exclude button and Excluded view on the settings page, Excluded in the channels page dropdown, included in export/import). Tested with the real extension in Chromium on a stand-in channels page: live updates, counts, group plus status, search, export/import, phone width.
 
 - 2026-12-20 (late): Merged GitHub's README layout (header image, badges) with this copy's text, remade `.github/readme-header.webp` with the new name, pushed to `AbdulDevHub/YouTube-Shelf`, and published release v1.4.0.
 

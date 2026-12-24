@@ -39,7 +39,7 @@
         </label>
         <div class="backup">
           <h2 class="side-title">Backup</h2>
-          <p class="hint">Your video marks and groups in one file. Importing only updates what the file lists.</p>
+          <p class="hint">Your video marks, groups and excluded channels in one file. Importing only updates what the file lists.</p>
           <div class="row">
             <button id="export" type="button" class="btn"><span data-icon="export"></span>Export</button>
             <button id="import" type="button" class="btn"><span data-icon="import"></span>Import</button>
@@ -68,6 +68,8 @@
             </div>
           </div>
 
+          <p id="viewHint" class="hint view-hint" hidden>These channels never show under New Videos. They stay in their groups and still show everywhere else.</p>
+
           <div id="channelTools" class="channel-tools">
             <input id="channelSearch" type="search" placeholder="Search channels" aria-label="Search channels" autocomplete="off">
             <label class="select-all"><input id="selectAll" type="checkbox"> Select all</label>
@@ -75,6 +77,7 @@
               <select id="moveTarget" aria-label="Move selected channels to"></select>
               <button id="moveButton" type="submit" class="btn primary">Move</button>
             </form>
+            <button id="excludeButton" type="button" class="btn" title="Keep the selected channels out of New Videos">Exclude</button>
           </div>
           <p class="msg"><span id="groupMsg" role="status"></span> <button id="undo" type="button" class="text-btn" hidden>Undo</button></p>
         </div>

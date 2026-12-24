@@ -4,12 +4,14 @@
   "use strict"
 
   // ----------------------------- GLOBAL VARIABLES -----------------------------
-  const { icon, keyOf, loadAll, groups: groupStore, PREFIX, GROUPS_KEY, CHANNELS_KEY, SETTINGS } = YTWM
+  const { icon, keyOf, loadAll, groups: groupStore, PREFIX, SETTINGS } = YTWM
+  const { GROUPS_KEY, EXCLUDED_KEY, CHANNELS_KEY } = YTWM
 
   const state = {
     groups: [], // [{ name, handles }] in display order
+    excluded: new Set(), // handles kept out of New Videos on the channels page
     channels: [], // [{ handle, name, avatar }] saved by the channels page
-    view: { kind: "all", name: null }, // kind: "all" | "group" | "none" (ungrouped) | "saved"
+    view: { kind: "all", name: null }, // kind: "all" | "group" | "none" (ungrouped) | "excluded" | "saved"
     selected: new Set(), // handles ticked in the current view
     renaming: false,
     undo: null, // groups as they were before the last delete
@@ -21,6 +23,7 @@
     newGroup: $("newGroup"),
     newGroupName: $("newGroupName"),
     viewTitle: $("viewTitle"),
+    viewHint: $("viewHint"),
     groupTools: $("groupTools"),
     renameGroup: $("renameGroup"),
     renameForm: $("renameForm"),
@@ -35,6 +38,7 @@
     moveForm: $("moveForm"),
     moveTarget: $("moveTarget"),
     moveButton: $("moveButton"),
+    excludeButton: $("excludeButton"),
     channelList: $("channelList"),
     channelEmpty: $("channelEmpty"),
     groupMsg: $("groupMsg"),
@@ -72,8 +76,8 @@
     // Saved channels, plus grouped ones the channels page hasn't listed yet (e.g. after an import)
     all() {
       const known = new Set(state.channels.map((channel) => channel.handle))
-      const missing = state.groups
-        .flatMap((group) => group.handles)
+      const listed = [...state.groups.flatMap((group) => group.handles), ...state.excluded]
+      const missing = [...new Set(listed)]
         .filter((handle) => !known.has(handle))
         .map((handle) => ({ handle, name: handle, avatar: "" }))
       return [...state.channels, ...missing].sort((a, b) => a.name.localeCompare(b.name))
@@ -81,6 +85,7 @@
 
     inView({ handle }) {
       if (state.view.kind === "all") return true
+      if (state.view.kind === "excluded") return state.excluded.has(handle)
       const group = groups.groupOf(handle)
       return state.view.kind === "none" ? !group : group?.name === state.view.name
     },
@@ -197,6 +202,26 @@
       groups.save(groupStore.assign(state.groups, handles, name))
     },
 
+    // The button brings channels back only when every selected one is already excluded
+    allExcluded: () =>
+      state.selected.size > 0 && [...state.selected].every((handle) => state.excluded.has(handle)),
+
+    async toggleExcluded() {
+      if (!state.selected.size) return
+      const including = groups.allExcluded()
+      const count = utils.plural(state.selected.size, "channel")
+      for (const handle of state.selected) {
+        if (including) state.excluded.delete(handle)
+        else state.excluded.add(handle)
+      }
+      state.selected.clear()
+      groups.say(
+        including ? `${count} back in New Videos.` : `Excluded ${count} from New Videos.`
+      )
+      groups.render()
+      await groupStore.saveExcluded([...state.excluded])
+    },
+
     // ============= RENDERING =============
     renderList() {
       const channels = groups.all()
@@ -205,6 +230,7 @@
         ["all", null, "All", channels.length],
         ...state.groups.map((group) => ["group", group.name, group.name, group.handles.length]),
         ["none", null, "Ungrouped", ungrouped],
+        ["excluded", null, "Excluded", state.excluded.size],
       ]
       const focused = [...elements.groupList.children].indexOf(document.activeElement)
       elements.groupList.replaceChildren(
@@ -223,9 +249,10 @@
 
     renderHead() {
       const index = state.groups.indexOf(groups.current())
-      const titles = { all: "All", none: "Ungrouped" }
+      const titles = { all: "All", none: "Ungrouped", excluded: "Excluded" }
       elements.viewTitle.textContent = titles[state.view.kind] ?? state.view.name
       elements.viewTitle.hidden = state.renaming
+      elements.viewHint.hidden = state.view.kind !== "excluded"
       elements.renameForm.hidden = !state.renaming
       elements.groupTools.hidden = index < 0 || state.renaming
       elements.moveUp.disabled = index <= 0
@@ -255,9 +282,14 @@
       const about = utils.create("span", "about")
       about.append(utils.create("span", "name", channel.name))
       row.append(box, avatar, about)
-      if (state.view.kind === "all") {
-        about.append(utils.create("span", "in", groups.groupOf(channel.handle)?.name ?? "Ungrouped"))
+      const notes = []
+      if (["all", "excluded"].includes(state.view.kind)) {
+        notes.push(groups.groupOf(channel.handle)?.name ?? "Ungrouped")
       }
+      if (state.view.kind !== "excluded" && state.excluded.has(channel.handle)) {
+        notes.push("Excluded")
+      }
+      if (notes.length) about.append(utils.create("span", "in", notes.join(" · ")))
       const item = document.createElement("li")
       item.append(row)
       return item
@@ -278,6 +310,8 @@
         empty = `No channels here match "${query}".`
       } else if (state.view.kind === "none") {
         empty = "Every channel is in a group."
+      } else if (state.view.kind === "excluded") {
+        empty = "No channels are excluded. Select some under All or a group, then press Exclude."
       }
       elements.channelTools.hidden = !total
       elements.channelList.replaceChildren(...list.map(groups.channelItem))
@@ -296,6 +330,10 @@
       elements.moveTarget.disabled = !count
       elements.moveButton.disabled = !count
       elements.moveButton.textContent = count ? `Move ${count}` : "Move"
+      const including = count ? groups.allExcluded() : state.view.kind === "excluded"
+      const verb = including ? "Stop Excluding" : "Exclude"
+      elements.excludeButton.disabled = !count
+      elements.excludeButton.textContent = count ? `${verb} ${count}` : verb
     },
 
     renderTargets() {
@@ -326,8 +364,13 @@
     },
 
     async load() {
-      const [list, channels] = await Promise.all([groupStore.load(), groupStore.loadChannels()])
+      const [list, excluded, channels] = await Promise.all([
+        groupStore.load(),
+        groupStore.loadExcluded(),
+        groupStore.loadChannels(),
+      ])
       state.groups = list
+      state.excluded = new Set(excluded)
       state.channels = channels
       groups.render()
     },
@@ -378,35 +421,36 @@
 
   // ----------------------------- EXPORT / IMPORT -----------------------------
   const backup = {
-    report(verb, marks, groupCount) {
+    report(verb, marks, groupCount, excludedCount) {
       const parts = []
-      if (marks || !groupCount) parts.push(utils.plural(marks, "video"))
+      if (marks || !(groupCount || excludedCount)) parts.push(utils.plural(marks, "video"))
       if (groupCount) parts.push(utils.plural(groupCount, "group"))
-      elements.backupMsg.textContent = `${verb} ${parts.join(" and ")}.`
+      if (excludedCount) parts.push(utils.plural(excludedCount, "excluded channel"))
+      elements.backupMsg.textContent = `${verb} ${new Intl.ListFormat("en").format(parts)}.`
     },
 
     async exportAll() {
       const marks = Object.fromEntries(await loadAll())
       const list = await groupStore.load()
-      const blob = new Blob([JSON.stringify({ version: 2, marks, groups: list }, null, 2)], {
-        type: "application/json",
-      })
+      const excluded = await groupStore.loadExcluded()
+      const data = { version: 2, marks, groups: list, excluded }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
       const link = document.createElement("a")
       link.href = URL.createObjectURL(blob)
       link.download = `youtube-marks-${new Date().toISOString().slice(0, 10)}.json`
       link.click()
       URL.revokeObjectURL(link.href)
-      backup.report("Exported", Object.keys(marks).length, list.length)
+      backup.report("Exported", Object.keys(marks).length, list.length, excluded.length)
     },
 
     // Only adds or updates what the file lists. Files without groups (version 1) leave groups
-    // alone, and files without marks leave marks alone.
+    // alone, and the same goes for marks and excluded channels.
     async handleFile() {
       const file = elements.fileInput.files[0]
       if (!file) return
       try {
         const data = JSON.parse(await file.text())
-        if (!data?.marks && !data?.groups) throw new Error("not a backup")
+        if (!data?.marks && !data?.groups && !data?.excluded) throw new Error("not a backup")
         const entries = {}
         for (const [id, mark] of Object.entries(data.marks || {})) {
           const isValid = mark && (mark.s === "w" || (mark.s === "t" && Number.isFinite(mark.t)))
@@ -417,8 +461,15 @@
         if (incoming.length) {
           entries[GROUPS_KEY] = groupStore.merge(await groupStore.load(), incoming)
         }
+        const excluded = groupStore.normalizeExcluded(data.excluded)
+        if (excluded.length) {
+          entries[EXCLUDED_KEY] = groupStore.normalizeExcluded([
+            ...(await groupStore.loadExcluded()),
+            ...excluded,
+          ])
+        }
         await chrome.storage.local.set(entries)
-        backup.report("Imported", marks, incoming.length)
+        backup.report("Imported", marks, incoming.length, excluded.length)
       } catch {
         elements.backupMsg.textContent =
           "That file isn't a YouTube Shelf backup. Choose a JSON file you exported here."
@@ -431,11 +482,12 @@
   // Keeps the page current when YouTube tabs (or a second settings tab) change something
   function handleStorageChange(changes, area) {
     if (area !== "local") return
-    const { [CHANNELS_KEY]: channels, [GROUPS_KEY]: list } = changes
+    const { [CHANNELS_KEY]: channels, [GROUPS_KEY]: list, [EXCLUDED_KEY]: excluded } = changes
     if (channels) state.channels = channels.newValue ?? []
     const groupsChanged = list && JSON.stringify(list.newValue) !== JSON.stringify(state.groups)
     if (groupsChanged) state.groups = groupStore.normalize(list.newValue)
-    if (channels || groupsChanged) groups.render()
+    if (excluded) state.excluded = new Set(groupStore.normalizeExcluded(excluded.newValue))
+    if (channels || groupsChanged || excluded) groups.render()
     if (changes[SETTINGS.startPaused.key]) playback.load()
     if (Object.keys(changes).some((key) => key.startsWith(PREFIX))) saved.render()
   }
@@ -450,6 +502,7 @@
     onSubmit(elements.newGroup, groups.add)
     onSubmit(elements.renameForm, groups.rename)
     onSubmit(elements.moveForm, groups.move)
+    elements.excludeButton.addEventListener("click", groups.toggleExcluded)
     elements.renameGroup.addEventListener("click", groups.startRename)
     elements.renameCancel.addEventListener("click", groups.stopRename)
     elements.renameForm.addEventListener("keydown", (e) => {

@@ -31,6 +31,7 @@ Permissions: `storage`; host `https://www.youtube.com/*`.
 - After edits: click reload on the extension card, then refresh the YouTube tab.
 - No tests, linter or build in the repo. The real extension can be driven with Playwright's Chromium (`--load-extension`, new headless) and `youtube.com` routed to a stand-in page.
 - Test UI changes live on the real YouTube page with Claude in Chrome (inject CSS or JS, screenshot) before asking the owner to reload. Close the tabs you opened.
+- Release: bump the version, attach `youtube-shelf-extension.zip` (extension files only, like the last release), unzip it and load it in a test browser, then publish as Latest so the README Download badge picks it up.
 
 ## Architecture
 
